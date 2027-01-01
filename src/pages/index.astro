@@ -3,9 +3,26 @@ import "@fontsource-variable/schibsted-grotesk";
 import font from "@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2?url";
 import logo from "../assets/logo.svg?raw";
 import theorem from "../theorem.lean?raw";
-import { dots, START, yours } from "../lib/pool";
+import { deposit, dots, START, yours } from "../lib/pool";
 
 // The statement of `undilutable`, copied from Undilutable.lean in stake-pool-lean. Update both together.
+
+// Each part of it in plain words. The build fails if the parts stop adding up to the theorem.
+const lines = [
+  ["You hold some pool tokens.", "theorem undilutable", "{h : Nat} {p q : Pool}", "(h0 : 0 < h) (hp : h ≤ p.supply)"],
+  ["Other people deposit and withdraw, in any order. Rewards arrive. Fees change.", "(st : Steps h p q)"],
+  ["Every amount fits in 64 bits, as it does on Solana.", "(hL : p.lamports ≤ u64Max)", "(hS : p.supply ≤ u64Max)", "(hS' : q.supply ≤ u64Max) :"],
+  ["Compare what your tokens paid before with what they pay after.", "∃ before after,", "p.payoutFor h = some before ∧", "q.payoutFor h = some after ∧"],
+  ["It never went down.", "before ≤ after"],
+];
+const parts = (text: string) => text.match(/\([^)]*\)|\{[^}]*\}|[^\s(){}]+/g)!.sort().join(" ");
+if (parts(lines.flatMap(([, ...lean]) => lean).join(" ")) !== parts(theorem)) throw new Error("theorem.lean changed: update `lines`");
+
+// A real deposit into the pool drawn above, and the fraction that gets rounded away.
+const paid = 100;
+const worth = (paid * START.supply) / START.lamports;
+const given = deposit(START, paid).pool.supply - START.supply;
+const fraction = (worth - given).toFixed(2).slice(1);
 
 const mine = yours(START);
 const all = START.lamports;
@@ -78,15 +95,23 @@ const description =
       </section>
 
       <section class="read" style={`--n:${statement.length}`}>
-        <p>{statement.map((word, i) => <><span style={`--i:${i}`}>{word}</span>{" "}</>)}</p>
+        <div>
+          <p>{statement.map((word, i) => <><span style={`--i:${i}`}>{word}</span>{" "}</>)}</p>
+          <figure>
+            <figcaption>Someone deposits {paid} lamports, worth {given}{fraction} tokens.</figcaption>
+            <div class="split">
+              <div><b>{given}</b><small>go to them</small></div>
+              <div class="rest"><b>{fraction}</b><small>stays in the pool</small></div>
+            </div>
+          </figure>
+        </div>
       </section>
 
       <section class="row" id="proof">
-        <h2>The theorem</h2>
-        <div>
-          <p>After any number of deposits and withdrawals, your tokens pay out at least what they did before.</p>
-          <pre tabindex="0" aria-label="The theorem in Lean"><code>{theorem.trim()}</code></pre>
-        </div>
+        <h2>The theorem, line by line</h2>
+        <ol class="lean">
+          {lines.map(([plain, ...lean]) => <li><p>{plain}</p><code>{lean.join("\n")}</code></li>)}
+        </ol>
       </section>
 
       <section class="row" id="limits">
@@ -248,14 +273,28 @@ const description =
 
   /* The sentence holds still while scrolling inks it in, word by word. --read goes 0 to 1. */
   .read { padding: 0 var(--edge); }
+  .read > div { padding: clamp(6rem, 24vh, 14rem) 0; }
   .read p {
-    display: flow-root; max-width: 78rem; padding: clamp(6rem, 24vh, 14rem) 0; text-wrap: pretty;
-    font-size: clamp(2rem, 4.8vw, 4.5rem); font-weight: 500; line-height: 1.12; letter-spacing: -0.035em;
+    max-width: 78rem; text-wrap: pretty;
+    font-size: clamp(1.75rem, min(4.6vw, 7.4svh), 4.25rem); font-weight: 500; line-height: 1.12; letter-spacing: -0.035em;
   }
+  figure { margin-top: clamp(2rem, 7svh, 4.5rem); --size: clamp(3.75rem, min(9vw, 15svh), 8rem); --col: max(9.5rem, calc(var(--size) * 1.7)); }
+  figcaption, .split small { font-size: 1.125rem; color: var(--soft); }
+  .split { display: flex; }
+  .split > div { min-width: var(--col); }
+  .split b { display: block; font-size: var(--size); font-weight: 500; line-height: 1.15; letter-spacing: -0.04em; }
+  .split .rest b, .split .rest small { color: var(--mine); }
   @media (prefers-reduced-motion: no-preference) {
-    .read { height: 210svh; }
-    .read p { position: sticky; top: 0; height: 100svh; padding: var(--bar) 0 0; align-content: center; }
-    .read span { opacity: clamp(0.14, var(--read, 1) * (var(--n) + 4) / 4 - var(--i) / 4, 1); }
+    .read { height: 270svh; }
+    .read > div { position: sticky; top: 0; min-height: 100svh; padding: var(--bar) 0 0; align-content: center; }
+    .read span { opacity: clamp(0.14, var(--read, 1) / 0.62 * (var(--n) + 4) / 4 - var(--i) / 4, 1); }
+    /* then the example: first the whole number, then its fraction breaks off */
+    figure { opacity: clamp(0, (var(--read, 1) - 0.6) / 0.08, 1); --off: clamp(0, (var(--read, 1) - 0.74) / 0.2, 1); }
+    .split small { opacity: var(--off); }
+    .split .rest b {
+      translate: calc((1 - var(--off)) * (2ch - 0.19em - var(--col)));
+      color: color-mix(in srgb, var(--mine) calc(var(--off) * 100%), var(--ink));
+    }
   }
   @supports (animation-timeline: view()) {
     @media (prefers-reduced-motion: no-preference) {
@@ -272,11 +311,14 @@ const description =
   .row > :last-child { transition-delay: 90ms; }
   .row.below > * { opacity: 0; translate: 0 16px; }
   h2 { font-size: 1.125rem; font-weight: 550; line-height: 1.5; }
-  .row p, li { font-size: clamp(1.375rem, 2.1vw, 1.875rem); line-height: 1.35; letter-spacing: -0.018em; max-width: 32em; text-wrap: pretty; }
-  li { list-style: none; color: var(--soft); }
-  li + li { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
-  li b { font-weight: 500; color: var(--ink); }
-  pre { margin-top: 2.5rem; overflow-x: auto; color: var(--soft); font: 0.9375rem/1.75 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  .row p, .row li { font-size: clamp(1.375rem, 2.1vw, 1.875rem); line-height: 1.35; letter-spacing: -0.018em; max-width: 32em; text-wrap: pretty; }
+  .row li { list-style: none; color: var(--soft); }
+  .row li + li { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+  .row li b { font-weight: 500; color: var(--ink); }
+  .lean li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem 2rem; max-width: none; }
+  .lean p { color: var(--ink); }
+  .lean code { padding-top: 0.45em; font: 0.9375rem/1.7 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0; white-space: pre-wrap; }
+  .lean li:last-child :is(p, code) { color: var(--mine); }
   .row .small { margin-top: 1.75rem; font-size: 1rem; line-height: 1.55; letter-spacing: 0; color: var(--soft); max-width: 60ch; }
 
   footer {
@@ -306,7 +348,8 @@ const description =
     .play { margin-top: 0.75rem; }
     .play button { flex: 1; padding: 0 0.5rem; }
     .row { grid-template-columns: minmax(0, 1fr); }
-    pre { font-size: 0.8125rem; }
+    .lean li { grid-template-columns: minmax(0, 1fr); }
+    .lean code { padding: 0; font-size: 0.875rem; }
     footer { min-height: 40rem; }
     footer svg { width: 40rem; right: -14rem; top: auto; bottom: -15rem; margin: 0; }
     footer nav { order: -1; }
