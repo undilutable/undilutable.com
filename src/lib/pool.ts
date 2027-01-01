@@ -41,14 +41,19 @@ export function slash(p: Pool): Step {
   };
 }
 
-/** Lamports `from`..`to` as round-capped points, packed like sunflower seeds in a 1000 x 1000 box. */
+/** Where lamport `i` sits: packed like sunflower seeds in a 1000 x 1000 box. */
+export function spot(i: number, total: number): [number, number] {
+  const r = (490 / Math.sqrt(Math.max(total, 1700))) * Math.sqrt(i + 0.5);
+  const a = i * 2.399963;
+  return [500 + r * Math.cos(a), 500 + r * Math.sin(a)];
+}
+
+/** Lamports `from`..`to` as an SVG path of round-capped points. */
 export function dots(from: number, to: number, total: number): string {
-  const gap = 490 / Math.sqrt(Math.max(total, 1700));
   let d = "";
   for (let i = from; i < to; i++) {
-    const r = gap * Math.sqrt(i + 0.5);
-    const a = i * 2.399963;
-    d += `M${Math.round(500 + r * Math.cos(a))} ${Math.round(500 + r * Math.sin(a))}h0`;
+    const [x, y] = spot(i, total);
+    d += `M${Math.round(x)} ${Math.round(y)}h0`;
   }
   return d;
 }

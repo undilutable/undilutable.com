@@ -56,12 +56,13 @@ const description =
           <p>Proved in Lean, on a model of SPL Stake Pool. Each dot is one lamport. <b>The blue ones are yours.</b></p>
         </div>
 
-        <svg id="pool" viewBox="0 0 1000 1000" role="img" aria-label="The pool, drawn as one dot per lamport">
-          <path id="others" d={dots(mine, all, all)}></path>
-          <path id="moving"></path>
-          <path id="mine" d={dots(0, mine, all)}></path>
-          <path id="gained"></path>
-        </svg>
+        <div id="pool">
+          <svg viewBox="0 0 1000 1000" role="img" aria-label="The pool, drawn as one dot per lamport">
+            <path id="others" d={dots(mine, all, all)}></path>
+            <path id="mine" d={dots(0, mine, all)}></path>
+          </svg>
+          <canvas aria-hidden="true"></canvas>
+        </div>
 
         <div class="play">
           <div class="buttons">
@@ -76,9 +77,9 @@ const description =
         </div>
       </section>
 
-      <p class="read" style={`--n:${statement.length}`}>
-        {statement.map((word, i) => <><span style={`--i:${i}`}>{word}</span>{" "}</>)}
-      </p>
+      <section class="read" style={`--n:${statement.length}`}>
+        <p>{statement.map((word, i) => <><span style={`--i:${i}`}>{word}</span>{" "}</>)}</p>
+      </section>
 
       <section class="row" id="proof">
         <h2>The theorem</h2>
@@ -127,10 +128,10 @@ const description =
     </footer>
 
     <script>
+      import { animate } from "../lib/motion";
       import { deposit, dots, slash, START, withdraw, yours } from "../lib/pool";
 
       const $ = (id: string) => document.getElementById(id)!;
-      const still = matchMedia("(prefers-reduced-motion: reduce)");
       let pool = START;
       const amount = () => 50 + Math.floor(Math.random() * 110);
 
@@ -140,42 +141,39 @@ const description =
         slash: () => slash(pool),
       };
 
-      function show(next: typeof pool) {
-        const [was, now] = [pool.lamports, next.lamports];
-        const [had, have] = [yours(pool), yours(next)];
-        const scale = Math.max(was, now);
-        const draw = (id: string, from: number, to: number) => $(id).setAttribute("d", dots(from, to, scale));
+      // The still SVG is the page without JS or with reduced motion; otherwise the canvas takes over.
+      const moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const move = moving && animate(document.querySelector("canvas")!, { total: pool.lamports, mine: yours(pool) });
+      $("pool").classList.toggle("moving", moving);
+
+      function show(next: typeof pool, slashed: boolean) {
+        const [total, mine] = [next.lamports, yours(next)];
         pool = next;
-
-        draw("mine", 0, have);
-        draw("others", have, Math.min(was, now));
-        draw("moving", Math.max(have, Math.min(was, now)), scale);
-        draw("gained", had, have);
-        document.querySelectorAll("#moving, #gained").forEach((e) => e.getAnimations().forEach((a) => a.cancel()));
-
-        const away = { transform: "scale(1.35)", opacity: 0 };
-        const home = { transform: "scale(1)", opacity: 1 };
-        const arriving = now > was;
-        $("moving").animate(arriving ? [away, home] : [home, away], {
-          duration: still.matches ? 0 : arriving ? 520 : 380,
-          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-          fill: "both",
-        });
-        $("gained").animate([{ strokeWidth: 44 }, { strokeWidth: 15 }], {
-          duration: still.matches ? 0 : 700,
-          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-        });
-        $("count").textContent = String(have);
-        $("total").textContent = now.toLocaleString("en-US");
+        if (move) move({ total, mine }, slashed);
+        $("mine").setAttribute("d", dots(0, mine, total));
+        $("others").setAttribute("d", dots(mine, total, total));
+        $("count").textContent = String(mine);
+        $("total").textContent = total.toLocaleString("en-US");
       }
 
       document.querySelectorAll<HTMLButtonElement>("[data-do]").forEach((b) =>
         b.addEventListener("click", () => {
           const step = moves[b.dataset.do as keyof typeof moves]();
-          show(step.pool);
+          show(step.pool, b.dataset.do === "slash");
           $("note").textContent = step.note;
         }),
       );
+
+      const read = document.querySelector<HTMLElement>(".read")!;
+      const ink = () => {
+        const { top, height } = read.getBoundingClientRect();
+        // starts just before the sentence locks in place, and leaves a beat at the end to read it
+        const done = (innerHeight * 0.3 - top) / (innerHeight * 0.3 + (height - innerHeight) * 0.85);
+        read.style.setProperty("--read", String(Math.min(Math.max(done, 0), 1)));
+      };
+      addEventListener("scroll", ink, { passive: true });
+      addEventListener("resize", ink);
+      ink();
 
       // Sections below the fold rise in once. Without JS they are simply there.
       const arrive = new IntersectionObserver(
@@ -207,6 +205,8 @@ const description =
   a:hover { text-decoration-color: var(--mine); text-decoration-thickness: 2px; }
   :focus-visible { outline: 3px solid var(--mine); outline-offset: 3px; }
 
+  main { overflow-x: clip; } /* dots can fly past the edge */
+
   header {
     position: sticky; top: 0; z-index: 1; height: var(--bar); padding: 0 var(--edge); background: #fff;
     display: flex; align-items: center; justify-content: space-between;
@@ -228,9 +228,12 @@ const description =
   h1 { max-width: 12ch; font-size: clamp(2.5rem, min(4.8vw, 8.5svh), 5rem); font-weight: 500; line-height: 1.04; letter-spacing: -0.04em; }
   h1 span { color: var(--mine); }
   #note { display: block; color: var(--soft); }
-  #pool { grid-area: pool; align-self: center; width: 100%; overflow: visible; }
+  #pool { grid-area: pool; align-self: center; width: 100%; position: relative; }
+  #pool svg { display: block; }
+  #pool.moving svg { opacity: 0; }
+  #pool canvas { position: absolute; inset: -15%; width: 130%; height: 130%; pointer-events: none; }
   #pool path, footer path { fill: none; stroke: var(--ink); stroke-width: 15; stroke-linecap: round; transform-origin: 500px 500px; }
-  #pool #mine, #pool #gained { stroke: var(--mine); }
+  #pool #mine { stroke: var(--mine); }
   .play { grid-area: play; }
   .play p { margin-top: 1rem; min-height: 4.5em; max-width: 34ch; }
   .play b { font-weight: 600; }
@@ -243,21 +246,22 @@ const description =
   button:hover { background: var(--mine); border-color: var(--mine); color: #fff; }
   button:active { transform: scale(0.97); }
 
-  .read {
-    padding: clamp(6rem, 24vh, 14rem) var(--edge); max-width: 82rem; view-timeline: --read; text-wrap: pretty;
+  /* The sentence holds still while scrolling inks it in, word by word. --read goes 0 to 1. */
+  .read { padding: 0 var(--edge); }
+  .read p {
+    display: flow-root; max-width: 78rem; padding: clamp(6rem, 24vh, 14rem) 0; text-wrap: pretty;
     font-size: clamp(2rem, 4.8vw, 4.5rem); font-weight: 500; line-height: 1.12; letter-spacing: -0.035em;
   }
-  /* each word inks in as the sentence crosses the screen; the scrollbar is the clock */
+  @media (prefers-reduced-motion: no-preference) {
+    .read { height: 210svh; }
+    .read p { position: sticky; top: 0; height: 100svh; padding: var(--bar) 0 0; align-content: center; }
+    .read span { opacity: clamp(0.14, var(--read, 1) * (var(--n) + 4) / 4 - var(--i) / 4, 1); }
+  }
   @supports (animation-timeline: view()) {
     @media (prefers-reduced-motion: no-preference) {
-      .read span {
-        animation: ink linear both; animation-timeline: --read;
-        animation-range: cover calc(24% + 26% * var(--i) / var(--n)) cover calc(31% + 26% * var(--i) / var(--n));
-      }
       footer svg { animation: turn linear both; animation-timeline: view(); }
     }
   }
-  @keyframes ink { from { opacity: 0.16; } }
   @keyframes turn { from { rotate: -24deg; } to { rotate: 24deg; } }
 
   .row {
