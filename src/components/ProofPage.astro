@@ -1,0 +1,65 @@
+---
+import { Code } from "astro:components";
+import Layout from "../layouts/Layout.astro";
+import { repoOf } from "../lib/proofs";
+
+// A page for a proof that is one Lean file. `name` is its address, and /name.lean serves the file.
+// Slots: top (heading and answer), art, the sections, and verify (notes under the commands).
+const { name, file, theorem, ...head } = Astro.props;
+const statement = file.match(new RegExp(`^theorem ${theorem} [\\s\\S]*?(?= := by)`, "m"))?.[0];
+if (!statement) throw new Error(`theorem ${theorem} not found in ${name}.lean`);
+
+const themes = { light: "github-light-high-contrast", dark: "github-dark-high-contrast" } as const;
+const repo = repoOf(`/${name}`);
+const commands = `curl -O https://undilutable.com/${name}.lean\nlean +leanprover/lean4:v4.36.0 ${name}.lean`;
+---
+
+<Layout {...head} path={`/${name}`} image={`/og-${name}.png`}>
+  <main>
+    <section class="intro">
+      <div class="top"><slot name="top" /><p class="calm"><a href={repo}>The Lean proof on GitHub</a></p></div>
+      <slot name="art" />
+    </section>
+
+    <slot />
+
+    <section class="row" id="verify">
+      <h2>Verify it yourself</h2>
+      <div>
+        <p><a href="https://lean-lang.org/install/">Install Lean</a>, then run:</p>
+        <pre class="commands" tabindex="0"><code>{commands}</code></pre>
+        <p>If it prints no errors, Lean accepted every step. The same proof is <a href={repo}>on GitHub</a>.</p>
+        <slot name="verify" />
+      </div>
+    </section>
+
+    <section class="row">
+      <h2>The theorem</h2>
+      <div>
+        <Code code={statement} lang="lean" themes={themes} />
+        <details>
+          <summary>Show the full proof</summary>
+          <Code code={file.trimEnd()} lang="lean" themes={themes} />
+        </details>
+      </div>
+    </section>
+  </main>
+</Layout>
+
+<style is:global>
+  .intro {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 2rem clamp(2rem, 5vw, 5rem);
+    min-height: min(calc(100svh - var(--bar)), 52rem); padding: 1.5rem var(--edge) clamp(3rem, 6vw, 5rem);
+  }
+  .intro h1 { font-size: clamp(2.25rem, min(4.4vw, 8svh), 4.5rem); text-wrap: balance; }
+  .intro h1 span { color: var(--mine); }
+  .intro .top p { margin-top: 1.5rem; max-width: 36ch; font-size: 1.25rem; line-height: 1.45; }
+  .intro .top .calm { font-size: 1.125rem; color: var(--soft); }
+  details { margin-top: 2rem; }
+  summary { width: fit-content; cursor: pointer; font-weight: 550; }
+  summary:hover { color: var(--mine); }
+  details .astro-code { margin-top: 1.5rem; }
+  @media (max-width: 52rem) {
+    .intro { min-height: 0; grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

@@ -1,250 +1,126 @@
 ---
 import Layout from "../layouts/Layout.astro";
-import { deposit, dots, START, yours } from "../lib/pool";
-import { theorem } from "../lib/proof";
+import { dots, START, yours } from "../lib/pool";
+import { proofs, repoOf } from "../lib/proofs";
 
-// Each part of `undilutable` in plain words. The build fails if the parts stop adding up to the theorem.
-const lines = [
-  ["You hold some pool tokens.", "theorem undilutable", "{h : Nat} {p q : Pool}", "(h0 : 0 < h) (hp : h ≤ p.supply)"],
-  ["Other people deposit and withdraw, in any order. Rewards arrive. Fees change.", "(st : Steps h p q)"],
-  ["Every amount fits in 64 bits, as it does on Solana.", "(hL : p.lamports ≤ u64Max)", "(hS : p.supply ≤ u64Max)", "(hS' : q.supply ≤ u64Max) :"],
-  ["Compare what your tokens paid before with what they pay after.", "∃ before after,", "p.payoutFor h = some before ∧", "q.payoutFor h = some after ∧"],
-  ["It never went down.", "before ≤ after"],
-];
-const parts = (text: string) => text.match(/\([^)]*\)|\{[^}]*\}|[^\s(){}]+/g)!.sort().join(" ");
-if (parts(lines.flatMap(([, ...lean]) => lean).join(" ")) !== parts(theorem)) throw new Error("the theorem changed: update `lines`");
-
-// A real deposit into the pool drawn above, and the fraction that gets rounded away.
-const paid = 100;
-const worth = (paid * START.supply) / START.lamports;
-const given = deposit(START, paid).pool.supply - START.supply;
-const fraction = (worth - given).toFixed(2).slice(1);
-
+// x * y = 280 * 400, from the corner at (100, 900)
+const curve = "M" + Array.from({ length: 60 }, (_, i) => 140 * 6 ** (i / 59)).map((x) => `${(100 + x).toFixed(0)} ${(900 - 112000 / x).toFixed(0)}`).join("L");
 const mine = yours(START);
 const all = START.lamports;
-const statement =
-  "Every deposit and withdrawal gets rounded. SPL Stake Pool rounds down what the person moving receives, so the people who stay never pay for it.".split(" ");
-const title = "Undilutable";
-const description =
-  "Proved in Lean, on a model of SPL Stake Pool: no deposit or withdrawal can lower what your pool tokens pay out.";
 ---
 
-<Layout title={title} description={description}>
+<Layout
+  title="Undilutable"
+  description="A formal verification research company. We prove things about Solana in Lean, and you can check every proof yourself."
+  image="/og-home.png"
+  imageAlt="We prove things about Solana."
+>
   <main>
-    <section class="hero">
-      <div class="head">
-        <h1>Deposits and withdrawals can’t dilute <span>your pool tokens.</span></h1>
-        <p>Proved in Lean, on a model of SPL Stake Pool. Each dot is one lamport. <b>The blue ones are yours.</b></p>
-      </div>
-
-      <div id="pool">
-        <svg viewBox="0 0 1000 1000" role="img" aria-label="The pool, drawn as one dot per lamport">
-          <path id="others" d={dots(mine, all, all)}></path>
-          <path id="mine" d={dots(0, mine, all)}></path>
-        </svg>
-        <canvas aria-hidden="true"></canvas>
-      </div>
-
-      <div class="play">
-        <div class="buttons">
-          <button data-do="deposit">Deposit</button>
-          <button data-do="withdraw">Withdraw</button>
-          <button data-do="slash" class="line">Slash</button>
-        </div>
-        <p aria-live="polite">
-          <b><span id="count">{mine}</span> yours</b>, <span id="total">{all.toLocaleString("en-US")}</span> in the pool.
-          <span id="note">Go on, try to take a blue one.</span>
-        </p>
-      </div>
+    <section class="lead">
+      <h1>We prove things about <span>Solana.</span></h1>
+      <p>Undilutable is a formal verification research company. Lean, a proof checker, goes over every step, and you can run it yourself.</p>
     </section>
 
-    <section class="read" style={`--n:${statement.length}`}>
-      <div>
-        <p>{statement.map((word, i) => <><span style={`--i:${i}`}>{word}</span>{" "}</>)}</p>
-        <figure>
-          <figcaption>Someone deposits {paid} lamports, worth {given}{fraction} tokens.</figcaption>
-          <div class="split">
-            <div><b>{given}</b><small>go to them</small></div>
-            <div class="rest"><b>{fraction}</b><small>stays in the pool</small></div>
+    <div id="proofs">
+      {proofs.map(({ href, subject, question, answer }) => (
+        <article>
+          <div>
+            <p class="subject">{subject}</p>
+            <h2><a href={href}>{question}</a></h2>
+            <p class="answer">{answer}</p>
+            <p class="fine"><a href={repoOf(href)}>Lean proof on GitHub</a></p>
           </div>
-        </figure>
-      </div>
-    </section>
-
-    <section class="row" id="proof">
-      <h2>The theorem, line by line</h2>
-      <ol class="lean">
-        {lines.map(([plain, ...lean]) => <li><p>{plain}</p><code>{lean.join("\n")}</code></li>)}
-        <li><p><a href="/proof">Read the full proof</a></p></li>
-      </ol>
-    </section>
-
-    <section class="row" id="limits">
-      <h2>What this leaves out</h2>
-      <ul>
-        <li><b>The depositor’s safety.</b> If an attacker gets into an empty pool first and donates 1 SOL, the next person’s 2 SOL can come back as 1.5.</li>
-        <li><b>Slashing and withdrawal fees.</b></li>
-        <li><b>The deployed program.</b> The model follows its Rust source.</li>
-      </ul>
-    </section>
-
-    <section class="row">
-      <h2>How we checked it</h2>
-      <div>
-        <p>
-          Lean checks every step of the proof. The model’s arithmetic also matched the real Rust
-          code on 1,000,000 test cases.
-        </p>
-        <p><a href="/proof#verify">Verify it yourself</a></p>
-        <p class="small">
-          Builds on earlier proofs by{" "}
-          <a href="https://github.com/kaylum54/lean-directory/tree/main/docs/case-studies/spl-stake-pool">Lean Directory</a>.
-          Independent of the{" "}
-          <a href="https://github.com/solana-program/stake-pool">SPL Stake Pool</a> maintainers, and not an audit.
-        </p>
-      </div>
-    </section>
-
-    <section class="row">
-      <h2>Also proved</h2>
-      <div>
-        <p>If Alpenglow, Solana’s new consensus, ever forks, do the votes show who cheated?</p>
-        <p><a href="/alpenglow">See the answer</a></p>
-      </div>
-    </section>
+          {href === "/stake-pool" && (
+            <div class="art pool" aria-hidden="true">
+              <svg viewBox="0 0 1000 1000"><path d={dots(mine, all, all)} /><path class="blue" d={dots(0, mine, all)} /></svg>
+              <canvas data-total={all} data-mine={mine}></canvas>
+            </div>
+          )}
+          {href === "/single-pool" && (
+            <svg class="art heist" viewBox="0 0 1000 1000" aria-hidden="true">
+              <rect class="blue" x="60" y="220" width="630" height="210" />
+              <rect class="blue stolen" x="690" y="220" width="210" height="210" />
+              <rect class="all" x="60" y="220" width="840" height="210" />
+              <rect x="60" y="570" width="420" height="210" />
+              <rect class="all" x="60" y="570" width="840" height="210" />
+            </svg>
+          )}
+          {href === "/liquidity-pool" && (
+            <svg class="art" viewBox="0 0 1000 1000" aria-hidden="true">
+              <path class="line" d="M100 60V900H940" />
+              <path d={curve} /><circle r="34" style={`offset-path: path("${curve}")`} />
+            </svg>
+          )}
+          {href === "/alpenglow" && (
+            <svg class="art" viewBox="0 0 1000 1000" aria-hidden="true">
+              <path class="line" d="M170 500H330V300H830M330 500V700H830" />
+              <rect x="70" y="400" width="200" height="200" />
+              <rect x="430" y="200" width="200" height="200" />
+              <rect x="730" y="200" width="200" height="200" />
+              <rect class="blue" x="430" y="600" width="200" height="200" />
+              <rect x="730" y="600" width="200" height="200" />
+            </svg>
+          )}
+        </article>
+      ))}
+    </div>
   </main>
 
   <script>
     import { animate } from "../lib/motion";
-    import { deposit, dots, slash, START, withdraw, yours } from "../lib/pool";
 
-    const $ = (id: string) => document.getElementById(id)!;
-    let pool = START;
-    const amount = () => 50 + Math.floor(Math.random() * 110);
-
-    const moves = {
-      deposit: () => deposit(pool, amount()),
-      withdraw: () => withdraw(pool, Math.round((amount() * pool.supply) / pool.lamports)),
-      slash: () => slash(pool),
-    };
-
-    // The still SVG is the page without JS or with reduced motion; otherwise the canvas takes over.
-    const moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const move = moving && animate(document.querySelector("canvas")!, { total: pool.lamports, mine: yours(pool) });
-    $("pool").classList.toggle("moving", moving);
-
-    function show(next: typeof pool, slashed: boolean) {
-      const [total, mine] = [next.lamports, yours(next)];
-      pool = next;
-      if (move) move({ total, mine }, slashed);
-      $("mine").setAttribute("d", dots(0, mine, total));
-      $("others").setAttribute("d", dots(mine, total, total));
-      $("count").textContent = String(mine);
-      $("total").textContent = total.toLocaleString("en-US");
+    // Without JS or with reduced motion, the still drawing stays.
+    const canvas = document.querySelector<HTMLCanvasElement>(".pool canvas")!;
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      animate(canvas, { total: Number(canvas.dataset.total), mine: Number(canvas.dataset.mine) });
+      canvas.parentElement!.classList.add("moving");
     }
-
-    document.querySelectorAll<HTMLButtonElement>("[data-do]").forEach((b) =>
-      b.addEventListener("click", () => {
-        const step = moves[b.dataset.do as keyof typeof moves]();
-        show(step.pool, b.dataset.do === "slash");
-        $("note").textContent = step.note;
-      }),
-    );
-
-    const read = document.querySelector<HTMLElement>(".read")!;
-    const ink = () => {
-      const { top, height } = read.getBoundingClientRect();
-      // starts just before the sentence locks in place, and leaves a beat at the end to read it
-      const done = (innerHeight * 0.3 - top) / (innerHeight * 0.3 + (height - innerHeight) * 0.85);
-      read.style.setProperty("--read", String(Math.min(Math.max(done, 0), 1)));
-    };
-    addEventListener("scroll", ink, { passive: true });
-    addEventListener("resize", ink);
-    ink();
-
-    // Sections below the fold rise in once. Without JS they are simply there.
-    const arrive = new IntersectionObserver(
-      (seen) =>
-        seen.filter((e) => e.isIntersecting).forEach(({ target }) => {
-          arrive.unobserve(target);
-          target.classList.remove("below");
-        }),
-      { rootMargin: "0px 0px -12% 0px" },
-    );
-    document.querySelectorAll(".row").forEach((row) => {
-      if (row.getBoundingClientRect().top < innerHeight) return;
-      row.classList.add("below");
-      arrive.observe(row);
-    });
   </script>
 </Layout>
 
-<style is:global>
-  .hero {
-    display: grid; min-height: calc(100svh - var(--bar)); padding: 0 var(--edge) clamp(1.5rem, 4vw, 3rem);
-    grid-template: "head pool" 1fr "play pool" auto / minmax(0, 1fr) min(56vw, 100svh - var(--bar) - 3rem);
-    column-gap: 2rem;
-  }
-  .head { grid-area: head; align-self: center; padding-block: 1.5rem; }
-  .head p { margin-top: 1.5rem; max-width: 31ch; font-size: 1.25rem; line-height: 1.45; }
-  .head b { font-weight: 600; color: var(--mine); }
-  h1 { max-width: 12ch; }
-  h1 span { color: var(--mine); }
-  #note { display: block; color: var(--soft); }
-  #pool { grid-area: pool; align-self: center; width: 100%; position: relative; }
-  #pool svg { display: block; }
-  #pool.moving svg { opacity: 0; }
-  #pool canvas { position: absolute; inset: -15%; width: 130%; height: 130%; pointer-events: none; }
-  #pool path { fill: none; stroke: var(--ink); stroke-width: 15; stroke-linecap: round; transform-origin: 500px 500px; }
-  #pool #mine { stroke: var(--mine); }
-  .play { grid-area: play; }
-  .play p { margin-top: 1rem; min-height: 4.5em; max-width: 34ch; }
-  .play b { font-weight: 600; }
+<style>
+  .lead { padding: clamp(3rem, 9vw, 8rem) var(--edge) clamp(3rem, 8vw, 7rem); }
+  .lead h1 { max-width: 12ch; font-size: clamp(2.75rem, 7.5vw, 7rem); }
+  .lead h1 span { color: var(--mine); }
+  .lead p { margin-top: 1.75rem; max-width: 40ch; font-size: 1.25rem; line-height: 1.45; }
 
-  /* The sentence holds still while scrolling inks it in, word by word. --read goes 0 to 1. */
-  .read { padding: 0 var(--edge); }
-  .read > div { padding: clamp(6rem, 24vh, 14rem) 0; }
-  .read p {
-    max-width: 78rem; text-wrap: pretty;
-    font-size: clamp(1.75rem, min(4.6vw, 7.4svh), 4.25rem); font-weight: 500; line-height: 1.12; letter-spacing: -0.035em;
+  #proofs { scroll-margin-top: 0; }
+  article {
+    position: relative; display: grid; grid-template-columns: minmax(0, 1fr) min(38vw, 32rem); align-items: center; gap: 2rem clamp(2rem, 6vw, 6rem);
+    margin: 0 var(--edge); padding: clamp(2.5rem, 5vw, 4.5rem) 0; border-top: 1px solid var(--line);
   }
-  figure { margin-top: clamp(2rem, 7svh, 4.5rem); --size: clamp(3.75rem, min(9vw, 15svh), 8rem); --col: max(9.5rem, calc(var(--size) * 1.7)); }
-  figcaption, .split small { font-size: 1.125rem; color: var(--soft); }
-  .split { display: flex; }
-  .split > div { min-width: var(--col); }
-  .split b { display: block; font-size: var(--size); font-weight: 500; line-height: 1.15; letter-spacing: -0.04em; }
-  .split .rest b, .split .rest small { color: var(--mine); }
+  .subject { color: var(--soft); }
+  h2 { margin-top: 0.75rem; max-width: 17ch; font-size: clamp(1.875rem, 3.6vw, 3.25rem); font-weight: 500; line-height: 1.08; letter-spacing: -0.035em; text-wrap: balance; }
+  h2 a { text-decoration: none; }
+  h2 a::after { content: ""; position: absolute; inset: 0; } /* the whole entry is the link */
+  article:hover h2 a { color: var(--mine); }
+  .answer { margin-top: 1.25rem; max-width: 30em; font-size: clamp(1.25rem, 1.7vw, 1.5rem); line-height: 1.35; letter-spacing: -0.012em; text-wrap: pretty; }
+  .fine { margin-top: 1rem; max-width: 52ch; font-size: 1rem; color: var(--soft); }
+  .answer + .fine { margin-top: 1.5rem; }
+  .fine a { position: relative; z-index: 1; } /* above the entry's own link */
+
+  .art { display: block; width: 100%; position: relative; }
+  .art path { fill: none; stroke: var(--ink); stroke-width: 15; stroke-linecap: round; }
+  .art path.blue { stroke: var(--mine); }
+  .art path.line { stroke-width: 6; }
+  .art circle { fill: var(--mine); offset-distance: 45%; offset-rotate: 0deg; }
+  .art rect.all { fill: none; stroke: var(--ink); stroke-width: 6; }
+  .stolen { transform: translate(-210px, 350px); }
   @media (prefers-reduced-motion: no-preference) {
-    .read { height: 270svh; }
-    .read > div { position: sticky; top: 0; min-height: 100svh; padding: var(--bar) 0 0; align-content: center; }
-    .read span { opacity: clamp(0.14, var(--read, 1) / 0.62 * (var(--n) + 4) / 4 - var(--i) / 4, 1); }
-    /* then the example: first the whole number, then its fraction breaks off */
-    figure { opacity: clamp(0, (var(--read, 1) - 0.6) / 0.08, 1); --off: clamp(0, (var(--read, 1) - 0.74) / 0.2, 1); }
-    .split small { opacity: var(--off); }
-    .split .rest b {
-      translate: calc((1 - var(--off)) * (2ch - 0.19em - var(--col)));
-      color: color-mix(in srgb, var(--mine) calc(var(--off) * 100%), var(--ink));
-    }
+    .art circle { animation: trade 7s ease-in-out infinite alternate; }
+    .stolen { animation: steal 6s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
   }
-  .row > * { transition: opacity 600ms cubic-bezier(0.22, 1, 0.36, 1), translate 600ms cubic-bezier(0.22, 1, 0.36, 1); }
-  .row > :last-child { transition-delay: 90ms; }
-  .row.below > * { opacity: 0; translate: 0 16px; }
-  .lean li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem 2rem; max-width: none; }
-  .lean p { color: var(--ink); }
-  .lean code { padding-top: 0.45em; font: 0.9375rem/1.7 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0; white-space: pre-wrap; }
-  .lean li:nth-last-child(2) :is(p, code) { color: var(--mine); }
-  @media (prefers-reduced-motion: reduce) { .row.below > * { translate: none; } }
+  @keyframes trade { 0% { offset-distance: 18%; } 35% { offset-distance: 62%; } 60% { offset-distance: 38%; } 100% { offset-distance: 82%; } }
+  /* the attacker takes a piece, and the locked SOL sends it back */
+  @keyframes steal { 0%, 20% { transform: none; } 40%, 65% { transform: translate(-210px, 350px); } 85%, 100% { transform: none; } }
+  .art rect { fill: var(--ink); }
+  .art rect.blue { fill: var(--mine); }
+  .pool svg { display: block; }
+  .pool.moving svg { opacity: 0; }
+  .pool canvas { position: absolute; inset: -15%; width: 130%; height: 130%; pointer-events: none; }
 
   @media (max-width: 52rem) {
-    .hero { min-height: 0; grid-template: "head" "pool" "play" / minmax(0, 1fr); row-gap: 0.5rem; }
-    .head { padding-block: 0.75rem; }
-    .head p { margin-top: 0.75rem; font-size: 1.0625rem; max-width: none; }
-    h1 { max-width: none; font-size: clamp(2.25rem, 10vw, 4rem); }
-    #pool { max-width: 34rem; justify-self: center; }
-    .play { margin-top: 0.75rem; }
-    .play button { flex: 1; padding: 0 0.5rem; }
-    .lean li { grid-template-columns: minmax(0, 1fr); }
-    .lean code { padding: 0; font-size: 0.875rem; }
+    article { grid-template-columns: minmax(0, 1fr); }
+    .art { order: -1; max-width: 20rem; }
   }
-  .row p + p { margin-top: 1rem; }
 </style>

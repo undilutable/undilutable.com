@@ -1,0 +1,123 @@
+---
+import ProofPage from "../components/ProofPage.astro";
+import file from "../SinglePool.lean?raw";
+---
+
+<ProofPage
+  name="single-pool"
+  file={file}
+  theorem="deposit_is_safe"
+  title="Can an attacker rob the next person to deposit? | Undilutable"
+  description="Some pools can be rigged so the next deposit is rounded down by a fortune. Proved in Lean, on a model: SPL Single Pool can’t."
+  imageAlt="Can an attacker rob the next person to deposit?"
+>
+  <Fragment slot="top">
+    <h1>Can an attacker rob the <span>next person</span> to deposit?</h1>
+    <p>In a simple pool, yes. In Solana’s Single Pool, no, because 1 SOL stays locked in it forever.</p>
+    <p class="calm">Proved in Lean, on a model of SPL Single Pool. Try the attack yourself.</p>
+  </Fragment>
+
+  <div class="heist" id="heist" slot="art">
+    <div class="buttons" role="group" aria-label="Which pool to attack">
+      <button data-locked="0" aria-pressed="true">Simple pool</button>
+      <button data-locked="1" aria-pressed="false">Single Pool</button>
+    </div>
+    <label for="sent">You’re the attacker. Own the only token, then send the pool <output id="amount" for="sent">5.00 SOL</output></label>
+    <input id="sent" type="range" min="0" max="990" value="500" />
+    <div class="who victim">
+      <p><span>Next person puts in 10 SOL</span><b id="victim">gets 7.50</b></p>
+      <div class="bar"><i id="victim-bar" style="width:75%"></i></div>
+    </div>
+    <div class="who">
+      <p><span>You put in <span id="put">5.00</span> SOL</span><b id="attacker">get 7.50</b></p>
+      <div class="bar"><i id="attacker-bar" style="width:75%"></i><u id="put-bar" style="left:50%"></u></div>
+    </div>
+    <p id="verdict" aria-live="polite">You stole 2.50 SOL.</p>
+  </div>
+
+  <section class="row">
+    <h2>How the attack works</h2>
+    <p>You’re first into an empty pool, so you own its only token. You send in 5 SOL, and that one token is now worth 5 SOL. The next person deposits 10 SOL, which should buy almost two tokens. Pools only give whole ones, so they get one. You each own half of 15 SOL.</p>
+  </section>
+
+  <section class="row">
+    <h2>What we proved</h2>
+    <ul>
+      <li><b>The next depositor is safe.</b> Whatever was done to the pool first, rounding costs a stake deposit at most a billionth of the pool, plus one lamport. To cost someone 1 SOL, the pool would have to hold about a billion SOL.</li>
+      <li><b>So is everyone already in.</b> No run of deposits, withdrawals and rewards makes your tokens worth less.</li>
+      <li><b>There’s no free money.</b> Deposit stake and withdraw straight away, and you never get back more than you put in.</li>
+    </ul>
+  </section>
+
+  <section class="row">
+    <h2>What this doesn’t say</h2>
+    <ul>
+      <li><b>That you can’t lose stake.</b> If the validator is slashed, everyone’s tokens are worth less.</li>
+      <li><b>That every deposit is free.</b> Depositing SOL instead of stake costs a 1% fee, which goes to everyone in the pool.</li>
+      <li><b>That you can always withdraw at once.</b> The program can refuse a withdrawal, for example when it’s too small or too much of the stake is still activating.</li>
+      <li><b>That the deployed program is correct.</b> This is a model of its source code. The stake and token programs, and who may sign, aren’t covered.</li>
+    </ul>
+  </section>
+
+  <p class="small" slot="verify">
+    Lean can’t tell you whether our model matches the program. So we also ran both of the program’s pricing functions on 360,000 random cases,
+    and the model gave the same answer every time. That test is in the repo too. You can also compare the model with
+    <a href="https://github.com/solana-program/single-pool/blob/f2f03f8bb672099d647756d314f2fc72c2dd7b03/program/src/processor.rs">the source</a>.
+    We searched for an earlier formal proof of this program and found none. This is independent of its authors, and not an audit.
+  </p>
+</ProofPage>
+
+<script>
+  import { attack, DEPOSIT, SOL } from "../lib/attack";
+
+  const $ = (id: string) => document.getElementById(id)!;
+  const slider = $("sent") as HTMLInputElement;
+  const buttons = document.querySelectorAll<HTMLButtonElement>("#heist button");
+  const f = (lamports: bigint) => (Number(lamports) / 1e9).toFixed(2);
+  const wide = (lamports: bigint) => `${Number((lamports * 1000n) / DEPOSIT) / 10}%`;
+  let locked = 0n;
+
+  function show() {
+    const sent = (BigInt(slider.value) * SOL) / 100n;
+    const { victim, attacker } = attack(sent, locked);
+    $("amount").textContent = `${f(sent)} SOL`;
+    $("put").textContent = f(sent);
+    $("victim").textContent = `gets ${f(victim)}`;
+    $("attacker").textContent = `get ${f(attacker)}`;
+    $("victim-bar").style.width = wide(victim);
+    $("attacker-bar").style.width = wide(attacker);
+    $("put-bar").style.left = wide(sent);
+    const gain = attacker - sent;
+    const cent = SOL / 100n;
+    $("verdict").textContent =
+      gain >= cent ? `You stole ${f(gain)} SOL.`
+      : -gain >= cent ? `You lost ${f(-gain)} SOL${DEPOSIT - victim >= cent ? ", and so did they." : ". They lost nothing."}`
+      : "Nobody lost anything. Drag to send more.";
+    for (const b of buttons) b.setAttribute("aria-pressed", String((b.dataset.locked === "1") === locked > 0n));
+  }
+  slider.oninput = show;
+  for (const b of buttons) b.onclick = () => ((locked = b.dataset.locked === "1" ? SOL : 0n), show());
+  show(); // the browser may have kept the slider where it was
+</script>
+
+<style>
+  .heist { min-width: 0; }
+  .heist button[aria-pressed="false"] { color: var(--ink); background: none; }
+  .heist button[aria-pressed="false"]:hover { color: var(--mine); border-color: var(--mine); }
+  label { display: block; margin-top: 2rem; max-width: 30em; font-size: 1.25rem; line-height: 1.4; }
+  output { font-weight: 600; white-space: nowrap; }
+  input { display: block; width: 100%; height: 3rem; margin: 0.5rem 0 1.5rem; accent-color: var(--ink); cursor: grab; }
+  input:active { cursor: grabbing; }
+  .who + .who { margin-top: 1.5rem; }
+  .who p { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+  .who b { font-size: clamp(1.5rem, 2.4vw, 2.25rem); font-weight: 500; letter-spacing: -0.03em; white-space: nowrap; }
+  .victim b { color: var(--mine); }
+  .bar { position: relative; height: clamp(3rem, 7svh, 4.5rem); margin-top: 0.5rem; border: 1.5px solid var(--ink); }
+  .bar i { position: absolute; inset: 0 auto 0 0; background: var(--ink); transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .victim .bar { border-color: var(--mine); }
+  .victim .bar i { background: var(--mine); }
+  .bar u { position: absolute; top: -0.5rem; bottom: -0.5rem; border-left: 3px dashed var(--soft); } /* what you put in */
+  #verdict { margin-top: 1.5rem; min-height: 1.3em; font-size: clamp(1.5rem, 2.4vw, 2.25rem); font-weight: 500; line-height: 1.2; letter-spacing: -0.03em; }
+  @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+  @media (max-width: 52rem) { #verdict { min-height: 2.4em; } }
+</style>

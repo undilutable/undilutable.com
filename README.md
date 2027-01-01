@@ -1,6 +1,7 @@
 # undilutable.com
 
-The Undilutable website, built with Astro.
+The Undilutable website, built with Astro. To add a proof, add an entry to
+`src/lib/proofs.ts` and give it a page.
 
 ```sh
 npm install
@@ -9,5 +10,5 @@ npm run dev
 
 Deploy with `vercel deploy --prod`. `src/Undilutable.lean` is a copy of the file in
 the `stake-pool-lean` repo; copy it again whenever the proof changes.
-`src/Alpenglow.lean` is the Alpenglow proof itself; it has no repo of its own. Check it with
-`lean src/Alpenglow.lean` (Lean 4.36.0).
+Likewise `src/Alpenglow.lean`, `src/SinglePool.lean` and `src/LiquidityPool.lean` are copies
+of the files in `alpenglow-lean`, `single-pool-lean` and `liquidity-pool-lean`.

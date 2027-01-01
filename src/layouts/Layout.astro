@@ -4,7 +4,7 @@ import font from "@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk
 import ModeToggle from "../components/ModeToggle.astro";
 import logo from "../assets/logo.svg?raw";
 import { dots } from "../lib/pool";
-import { repo } from "../lib/proof";
+import { proofs } from "../lib/proofs";
 
 const {
   title,
@@ -14,6 +14,8 @@ const {
   imageAlt = "Deposits and withdrawals can’t dilute your pool tokens. A pool of dots with yours in blue.",
 } = Astro.props;
 const url = `https://undilutable.com${path}`;
+const here = proofs.findIndex(({ href }) => href === path);
+const next = here < 0 ? undefined : proofs[(here + 1) % proofs.length];
 ---
 
 <!doctype html>
@@ -60,15 +62,14 @@ const url = `https://undilutable.com${path}`;
     <header>
       <a class="logo" href="/" aria-label="Undilutable, home" set:html={logo} />
       <nav>
-        <a href="/proof">Proof</a>
-        <a class="wide" href="/alpenglow">Alpenglow</a>
-        <a class="wide" href="/#limits">Limits</a>
-        <a href={repo}>GitHub</a>
+        <a href="https://github.com/undilutable">GitHub</a>
         <ModeToggle />
       </nav>
     </header>
 
     <slot />
+
+    {next && <a class="next" href={next.href}><span>Next proof</span>{next.question}</a>}
 
     <footer>
       <svg viewBox="0 0 1000 1000" aria-hidden="true">
@@ -77,7 +78,7 @@ const url = `https://undilutable.com${path}`;
       </svg>
       <p>Undilutable is a formal verification research company.</p>
       <nav>
-        <a href="/proof">Read the proof</a>
+        <a href="/#proofs">All proofs</a>
         <a href="https://x.com/undilutable">Follow on X</a>
       </nav>
     </footer>
@@ -146,6 +147,13 @@ const url = `https://undilutable.com${path}`;
   .buttons button:hover { background: var(--mine); border-color: var(--mine); color: var(--paper); }
   .buttons button:active { transform: scale(0.97); }
 
+  .next {
+    display: block; padding: clamp(3rem, 6vw, 5rem) var(--edge); border-top: 1px solid var(--line); text-decoration: none;
+    font-size: clamp(2rem, 4.8vw, 4.5rem); font-weight: 500; line-height: 1.08; letter-spacing: -0.035em; text-wrap: balance;
+  }
+  .next span { display: block; margin-bottom: 1rem; font-size: 1.125rem; font-weight: 450; line-height: 1.5; letter-spacing: 0; color: var(--soft); }
+  .next:hover { color: var(--mine); }
+
   footer {
     position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 4rem;
     min-height: min(80svh, 44rem); padding: clamp(3rem, 7vw, 6rem) var(--edge) clamp(2rem, 4vw, 3rem); color: #fff; background: var(--end);
@@ -163,7 +171,7 @@ const url = `https://undilutable.com${path}`;
   @media (max-width: 52rem) {
     :root { --bar: 4rem; }
     .logo svg { height: 2.25rem; }
-    header nav .wide { display: none; }
+    
     .row { grid-template-columns: minmax(0, 1fr); }
     pre { font-size: 0.8125rem; }
     footer { min-height: 40rem; }

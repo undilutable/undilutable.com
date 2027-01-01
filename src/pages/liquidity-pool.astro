@@ -1,0 +1,175 @@
+---
+import ProofPage from "../components/ProofPage.astro";
+import file from "../LiquidityPool.lean?raw";
+
+const code = "https://github.com/raydium-io/raydium-cp-swap/tree/4de13496fb3d80a69265cc9765f497f13a877908/programs/cp-swap/src";
+---
+
+<ProofPage
+  name="liquidity-pool"
+  file={file}
+  theorem="share_is_safe"
+  title="Can traders drain your share of a liquidity pool? | Undilutable"
+  description="Proved in Lean, on a model of Raydium CP-Swap: no run of trades, deposits and withdrawals shrinks the liquidity behind your share."
+  imageAlt="Can traders drain your share of a liquidity pool?"
+>
+  <Fragment slot="top">
+    <h1>Can traders drain your share of a <span>liquidity pool?</span></h1>
+    <p>No. They can change which token you hold more of, but if the price comes back, you have at least as much of both.</p>
+    <p class="calm">Proved in Lean, on a model of Raydium’s CP-Swap program.</p>
+  </Fragment>
+
+  <div class="demo" slot="art">
+    <svg viewBox="0 0 600 440" id="chart" role="img" aria-label="The pool’s curve. Trades move the pool along it.">
+      <path class="axis" d="M40 10V400H590" />
+      <path id="curve" /><circle id="at" r="14" />
+      <text x="52" y="24">USDC</text><text x="590" y="428" text-anchor="end">SOL</text>
+    </svg>
+    <dl>
+      <div><dt>SOL price</dt><dd id="price"></dd></div>
+      <div><dt>Your 10% now</dt><dd id="share"></dd></div>
+      <div class="yours"><dt>Your 10% if the price goes back to 100</dt><dd id="later"></dd></div>
+    </dl>
+    <p id="note" aria-live="polite">You own 10%. Drag the blue dot to move the price. The blue numbers can only go up.</p>
+    <div class="buttons">
+      <button data-do="buy">Buy SOL</button>
+      <button data-do="sell">Sell SOL</button>
+      <button data-do="back" class="line">Bring the price back</button>
+    </div>
+  </div>
+
+  <section class="row">
+    <h2>What it is</h2>
+    <p>People put two tokens into a pool, and traders swap one for the other. Each trade pays a small fee, and most of it stays in the pool for the people who filled it.</p>
+  </section>
+
+  <section class="row">
+    <h2>What we proved</h2>
+    <ul>
+      <li><b>Liquidity per share never falls.</b> That’s the two amounts multiplied together, for each share. It holds through any run of trades, deposits and withdrawals, by anyone, at any fee, as long as Raydium’s cut isn’t more than the fee itself.</li>
+      <li><b>Same price, no less of either token.</b> If the price is back where you joined, your share pays out at least as much of both.</li>
+      <li><b>Raydium’s own safety check isn’t what makes it true.</b> The program cancels any trade that would shrink the pool’s product. We left that check out, and the proof still holds.</li>
+    </ul>
+  </section>
+
+  <section class="row">
+    <h2>What this doesn’t say</h2>
+    <ul>
+      <li><b>That you can’t lose money.</b> If the price moves and stays there, you can end up with less than if you had just held the tokens. This is called impermanent loss.</li>
+      <li><b>That either token is safe.</b> If one of them becomes worthless, traders will leave you holding it.</li>
+      <li><b>That every token works.</b> Some tokens take a fee when they move. We assume the amount that arrives is what the program worked out.</li>
+      <li><b>That the deployed program is correct.</b> This is a model of its source code. The token programs, and who may sign, aren’t covered.</li>
+    </ul>
+  </section>
+
+  <p class="small" slot="verify">
+    Lean can’t tell you whether our model matches the program. So we also ran Raydium’s own swap and share functions on 720,000 random cases,
+    and the model gave the same answer every time. That test is in the repo too.
+    You can also compare the model with <a href={code}>the source</a>.
+    Others proved single steps in Lean before us: <a href="https://github.com/kaylum54/lean-directory/tree/main/docs/case-studies/raydium-cp-swap">Lean Directory</a>
+    and <a href="https://github.com/Solizardking/raydium-cp-swap/tree/504267500d408794a6a35c19ac541305a3d27ea7/lean-amm">Solizardking</a>.
+    Ours joins the steps into any run, with the fees. It’s independent of Raydium, and not an audit.
+  </p>
+</ProofPage>
+
+<script>
+  import { buy, goBack, sell, settled, type Curve } from "../lib/curve";
+
+  // SOL in thousandths, USDC in cents: 1,000 SOL and 100,000 USDC.
+  const START: Curve = { x: 1_000_000, y: 10_000_000 };
+  const $ = (id: string) => document.getElementById(id)!;
+  const f = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const sol = (p: Curve) => Math.floor(p.x / 10) / 1000;
+  const usdc = (p: Curve) => Math.floor(p.y / 10) / 100;
+  // the picture shows up to 2.6 times the starting amounts
+  const px = (x: number) => 40 + (x / START.x / 2.6) * 550;
+  const py = (y: number) => 400 - (y / START.y / 2.6) * 390;
+
+  let pool = START;
+  let frame = 0;
+  let dragging = false;
+
+  function draw(p: Curve) {
+    const k = p.x * p.y;
+    let d = "";
+    for (let i = 0; i <= 80; i++) {
+      const x = START.x * 0.39 * (2.6 / 0.39) ** (i / 80);
+      d += `${i ? "L" : "M"}${px(x).toFixed(1)} ${py(k / x).toFixed(1)}`;
+    }
+    $("curve").setAttribute("d", d);
+    $("at").setAttribute("cx", String(px(p.x)));
+    $("at").setAttribute("cy", String(py(p.y)));
+  }
+
+  function show(next: Curve, note?: string) {
+    const from = pool;
+    pool = next;
+    const later = settled(pool, START);
+    $("price").textContent = `${f(pool.y / 100 / (pool.x / 1000))} USDC`;
+    $("share").textContent = `${f(sol(pool))} SOL and ${f(usdc(pool))} USDC`;
+    $("later").textContent = `${f(sol(later))} SOL and ${f(usdc(later))} USDC`;
+    if (note) $("note").textContent = note;
+    for (const b of document.querySelectorAll<HTMLButtonElement>(".demo button"))
+      b.disabled = b.dataset.do === "buy" ? pool.x < START.x * 0.55 : b.dataset.do === "sell" ? pool.x > START.x * 1.9 : atStart();
+
+    cancelAnimationFrame(frame);
+    if (dragging || matchMedia("(prefers-reduced-motion: reduce)").matches) return draw(pool);
+    const t0 = performance.now();
+    const move = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - t0) / 450));
+      const e = 1 - (1 - t) ** 3;
+      const x = from.x + (pool.x - from.x) * e;
+      const k = from.x * from.y + (pool.x * pool.y - from.x * from.y) * e;
+      draw({ x, y: k / x });
+      if (t < 1) frame = requestAnimationFrame(move);
+    };
+    frame = requestAnimationFrame(move);
+  }
+
+  const atStart = () => Math.abs((pool.y * START.x) / (START.y * pool.x) - 1) < 1e-5;
+
+  const actions: Record<string, () => void> = {
+    buy: () => show(buy(pool, 2_000_000), "Someone bought SOL with 20,000 USDC. You now hold less SOL and more USDC."),
+    sell: () => show(sell(pool, 200_000), "Someone sold 200 SOL. You now hold more SOL and less USDC."),
+    back: () => {
+      const p = goBack(pool, START);
+      show(p, `The price is back. You have ${f(sol(p) - sol(START))} more SOL and ${f(usdc(p) - usdc(START))} more USDC than at the start, from fees.`);
+    },
+  };
+  for (const b of document.querySelectorAll<HTMLButtonElement>(".demo button")) b.onclick = () => actions[b.dataset.do!]();
+
+  // Dragging trades with the pool: every move is a real swap that pays its fee.
+  const chart = $("chart") as unknown as SVGSVGElement;
+  const drag = (e: PointerEvent) => {
+    if (!dragging) return;
+    const at = new DOMPoint(e.clientX, e.clientY).matrixTransform(chart.getScreenCTM()!.inverse());
+    const x = Math.min(2.1, Math.max(0.5, ((at.x - 40) / 550) * 2.6)) * START.x;
+    const a = Math.round(x > pool.x ? x - pool.x : (pool.x * pool.y) / x - pool.y);
+    if (a > 0) show((x > pool.x ? sell : buy)(pool, a), "Each move is a trade, and each trade pays a fee. The blue numbers can only go up.");
+  };
+  chart.onpointerdown = (e) => {
+    dragging = true;
+    chart.setPointerCapture(e.pointerId);
+    drag(e);
+  };
+  chart.onpointermove = drag;
+  chart.onpointerup = chart.onpointercancel = () => (dragging = false);
+  show(START);
+</script>
+
+<style>
+  .demo { min-width: 0; }
+  svg { display: block; width: 100%; max-height: 46svh; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  svg:active { cursor: grabbing; }
+  .axis { fill: none; stroke: var(--line); stroke-width: 2; }
+  #curve { fill: none; stroke: var(--ink); stroke-width: 3; }
+  #at { fill: var(--mine); }
+  text { fill: var(--soft); font-size: 17px; }
+  dl { display: flex; flex-wrap: wrap; gap: 0.75rem 2.5rem; margin-top: 1rem; }
+  dt { font-size: 1rem; color: var(--soft); }
+  dd { font-size: 1.375rem; letter-spacing: -0.015em; }
+  .yours dd { color: var(--mine); }
+  #note { margin: 1rem 0; min-height: 3em; max-width: 44ch; }
+  .buttons button:disabled { opacity: 0.35; pointer-events: none; }
+  @media (max-width: 52rem) { text { font-size: 22px; } dd { font-size: 1.25rem; } }
+</style>
