@@ -1,0 +1,78 @@
+---
+import { Code } from "astro:components";
+import Layout from "../layouts/Layout.astro";
+import { repo, sections } from "../lib/proof";
+
+// What each part of the file does, in file order. The build fails if the file gains, loses or renames a part.
+const notes = [
+  ["", "What is proved", "And which version of the program it was modelled on."],
+  ["Rust integer semantics", "Numbers that can overflow", "Solana programs use 64-bit and 128-bit integers. Here, a number that doesn’t fit aborts the transaction, as in the Rust."],
+  ["`state.rs`", "The pool’s math", "How many tokens a deposit gets, what a withdrawal pays, and how fees are charged."],
+  ["`processor.rs`", "What people can do", "Deposit, withdraw, or update the pool’s balance. We wrote these by hand from the Rust, so compare them with the original."],
+  ["Arithmetic lemmas", "Rounding goes one way", "Deposits never give out too many tokens. Withdrawals never pay out too much. The rest of the proof rests on this."],
+  ["One step", "One action can’t lower the price", "Each deposit, withdrawal and balance update leaves a token worth at least as much as before, as long as the pool isn’t slashed."],
+  ["Any number of steps", "So no series of actions can", "If one step can’t lower the price, a thousand can’t either. It ends with the main theorem, undilutable."],
+  ["Overflow", "The math doesn’t overflow midway", "Minting aborts only when the final answer is too big."],
+  ["What the depositor risks", "Where the protection stops", "The theorem covers people already in the pool. A new depositor can still get a bad price. This part works through an example."],
+  ["Axiom audit: the build fails if a `sorry` or extra axiom gets in", "No shortcuts", "“sorry” is how Lean skips a proof. The build fails if one of these theorems uses it, or assumes anything beyond Lean’s standard axioms."],
+];
+if (sections.map((s) => s.heading).join("\n") !== notes.map(([heading]) => heading).join("\n"))
+  throw new Error("Undilutable.lean changed: update `notes`");
+
+const commands = `git clone ${repo}\ncd stake-pool-lean\nlake build Undilutable`;
+---
+
+<Layout
+  title="The proof | Undilutable"
+  description="The full Lean proof that deposits and withdrawals can’t dilute SPL Stake Pool tokens, explained part by part, with the commands to verify it."
+  path="/proof"
+>
+  <main class="proof">
+    <section class="intro">
+      <h1>The full proof</h1>
+      <p>All of it, in order, with a note on what each part does. You don’t have to trust us: Lean can check it on your computer.</p>
+    </section>
+
+    <section class="row" id="verify">
+      <h2>Verify it yourself</h2>
+      <div>
+        <p><a href="https://lean-lang.org/install/">Install Lean</a>, then run:</p>
+        <pre class="commands" tabindex="0"><code>{commands}</code></pre>
+        <p>“Build completed successfully” means Lean accepted every step.</p>
+        <p class="small">
+          Lean can’t tell you whether our model matches the real program. For that, compare it with the{" "}
+          <a href="https://github.com/solana-program/stake-pool/tree/8e76c242cf0b25a2d9416ba124b9c88ced883d76/program/src">Rust source</a>.
+          The <a href={`${repo}#verify-it-yourself`}>README</a> shows how to test the math against it.
+        </p>
+      </div>
+    </section>
+
+    {sections.map(({ code }, i) => (
+      <section class="row part">
+        <div class="note">
+          <h2>{notes[i][1]}</h2>
+          <p>{notes[i][2]}</p>
+        </div>
+        <Code code={code} lang="lean" themes={{ light: "github-light-high-contrast", dark: "github-dark-high-contrast" }} />
+      </section>
+    ))}
+  </main>
+</Layout>
+
+<style is:global>
+  .proof { overflow-x: visible; }
+  .intro { padding: clamp(3rem, 8vw, 7rem) var(--edge); }
+  .intro p { margin-top: 1.5rem; max-width: 36ch; font-size: 1.25rem; line-height: 1.45; }
+  .proof .row { padding-bottom: clamp(3rem, 6vw, 5rem); }
+  .proof pre { overflow-x: auto; font: 0.875rem/1.7 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  .proof pre code { font: inherit; }
+  .proof .commands { margin: 1.25rem 0; padding: 1.25rem 1.5rem; border: 1px solid var(--line); }
+  .proof .astro-code { background: none !important; }
+  .dark .proof .astro-code span { color: var(--shiki-dark) !important; }
+  .note { position: sticky; top: calc(var(--bar) + 1.75rem); align-self: start; }
+  .row .note p { margin-top: 0.5rem; max-width: 34ch; font-size: 1.125rem; line-height: 1.5; letter-spacing: 0; color: var(--soft); }
+  @media (max-width: 52rem) {
+    .note { position: static; }
+    .proof pre { font-size: 0.8125rem; }
+  }
+</style>

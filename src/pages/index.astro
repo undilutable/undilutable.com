@@ -1,14 +1,9 @@
 ---
-import "@fontsource-variable/schibsted-grotesk";
-import font from "@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2?url";
-import ModeToggle from "../components/ModeToggle.astro";
-import logo from "../assets/logo.svg?raw";
-import theorem from "../theorem.lean?raw";
+import Layout from "../layouts/Layout.astro";
 import { deposit, dots, START, yours } from "../lib/pool";
+import { theorem } from "../lib/proof";
 
-// The statement of `undilutable`, copied from Undilutable.lean in stake-pool-lean. Update both together.
-
-// Each part of it in plain words. The build fails if the parts stop adding up to the theorem.
+// Each part of `undilutable` in plain words. The build fails if the parts stop adding up to the theorem.
 const lines = [
   ["You hold some pool tokens.", "theorem undilutable", "{h : Nat} {p q : Pool}", "(h0 : 0 < h) (hp : h ≤ p.supply)"],
   ["Other people deposit and withdraw, in any order. Rewards arrive. Fees change.", "(st : Steps h p q)"],
@@ -17,7 +12,7 @@ const lines = [
   ["It never went down.", "before ≤ after"],
 ];
 const parts = (text: string) => text.match(/\([^)]*\)|\{[^}]*\}|[^\s(){}]+/g)!.sort().join(" ");
-if (parts(lines.flatMap(([, ...lean]) => lean).join(" ")) !== parts(theorem)) throw new Error("theorem.lean changed: update `lines`");
+if (parts(lines.flatMap(([, ...lean]) => lean).join(" ")) !== parts(theorem)) throw new Error("the theorem changed: update `lines`");
 
 // A real deposit into the pool drawn above, and the fraction that gets rounded away.
 const paid = 100;
@@ -29,243 +24,154 @@ const mine = yours(START);
 const all = START.lamports;
 const statement =
   "Every deposit and withdrawal gets rounded. SPL Stake Pool rounds down what the person moving receives, so the people who stay never pay for it.".split(" ");
-const repo = "https://github.com/undilutable/stake-pool-lean";
 const title = "Undilutable";
 const description =
   "Proved in Lean, on a model of SPL Stake Pool: no deposit or withdrawal can lower what your pool tokens pay out.";
 ---
 
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{title}</title>
-    <meta name="description" content={description} />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
-    <link rel="canonical" href="https://undilutable.com/" />
-    <meta property="og:url" content="https://undilutable.com/" />
-    <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://undilutable.com/og.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Deposits and withdrawals can’t dilute your pool tokens. A pool of dots with yours in blue." />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#ffffff" />
-    <script is:inline>
-      // Runs before anything is drawn, so a dark page never flashes white.
-      (() => {
-        const system = matchMedia("(prefers-color-scheme: dark)");
-        let theme = "system";
-        window.setTheme = (next) => {
-          theme = next;
-          const dark = theme === "dark" || (theme !== "light" && system.matches);
-          document.documentElement.classList.toggle("dark", dark);
-          document.querySelector("meta[name=theme-color]").content = dark ? "#0a0a0a" : "#ffffff";
-        };
-        system.addEventListener("change", () => setTheme(theme));
-        try {
-          theme = localStorage.getItem("theme") ?? theme;
-        } catch {} // storage blocked: follow the system
-        setTheme(theme);
-      })();
-    </script>
-    <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  </head>
-  <body>
-    <header>
-      <a class="logo" href="/" aria-label="Undilutable, home" set:html={logo} />
-      <nav>
-        <a href="#proof">Proof</a>
-        <a href="#limits">Limits</a>
-        <a href={repo}>GitHub</a>
-        <ModeToggle />
-      </nav>
-    </header>
+<Layout title={title} description={description}>
+  <main>
+    <section class="hero">
+      <div class="head">
+        <h1>Deposits and withdrawals can’t dilute <span>your pool tokens.</span></h1>
+        <p>Proved in Lean, on a model of SPL Stake Pool. Each dot is one lamport. <b>The blue ones are yours.</b></p>
+      </div>
 
-    <main>
-      <section class="hero">
-        <div class="head">
-          <h1>Deposits and withdrawals can’t dilute <span>your pool tokens.</span></h1>
-          <p>Proved in Lean, on a model of SPL Stake Pool. Each dot is one lamport. <b>The blue ones are yours.</b></p>
+      <div id="pool">
+        <svg viewBox="0 0 1000 1000" role="img" aria-label="The pool, drawn as one dot per lamport">
+          <path id="others" d={dots(mine, all, all)}></path>
+          <path id="mine" d={dots(0, mine, all)}></path>
+        </svg>
+        <canvas aria-hidden="true"></canvas>
+      </div>
+
+      <div class="play">
+        <div class="buttons">
+          <button data-do="deposit">Deposit</button>
+          <button data-do="withdraw">Withdraw</button>
+          <button data-do="slash" class="line">Slash</button>
         </div>
+        <p aria-live="polite">
+          <b><span id="count">{mine}</span> yours</b>, <span id="total">{all.toLocaleString("en-US")}</span> in the pool.
+          <span id="note">Go on, try to take a blue one.</span>
+        </p>
+      </div>
+    </section>
 
-        <div id="pool">
-          <svg viewBox="0 0 1000 1000" role="img" aria-label="The pool, drawn as one dot per lamport">
-            <path id="others" d={dots(mine, all, all)}></path>
-            <path id="mine" d={dots(0, mine, all)}></path>
-          </svg>
-          <canvas aria-hidden="true"></canvas>
-        </div>
-
-        <div class="play">
-          <div class="buttons">
-            <button data-do="deposit">Deposit</button>
-            <button data-do="withdraw">Withdraw</button>
-            <button data-do="slash" class="line">Slash</button>
+    <section class="read" style={`--n:${statement.length}`}>
+      <div>
+        <p>{statement.map((word, i) => <><span style={`--i:${i}`}>{word}</span>{" "}</>)}</p>
+        <figure>
+          <figcaption>Someone deposits {paid} lamports, worth {given}{fraction} tokens.</figcaption>
+          <div class="split">
+            <div><b>{given}</b><small>go to them</small></div>
+            <div class="rest"><b>{fraction}</b><small>stays in the pool</small></div>
           </div>
-          <p aria-live="polite">
-            <b><span id="count">{mine}</span> yours</b>, <span id="total">{all.toLocaleString("en-US")}</span> in the pool.
-            <span id="note">Go on, try to take a blue one.</span>
-          </p>
-        </div>
-      </section>
+        </figure>
+      </div>
+    </section>
 
-      <section class="read" style={`--n:${statement.length}`}>
-        <div>
-          <p>{statement.map((word, i) => <><span style={`--i:${i}`}>{word}</span>{" "}</>)}</p>
-          <figure>
-            <figcaption>Someone deposits {paid} lamports, worth {given}{fraction} tokens.</figcaption>
-            <div class="split">
-              <div><b>{given}</b><small>go to them</small></div>
-              <div class="rest"><b>{fraction}</b><small>stays in the pool</small></div>
-            </div>
-          </figure>
-        </div>
-      </section>
+    <section class="row" id="proof">
+      <h2>The theorem, line by line</h2>
+      <ol class="lean">
+        {lines.map(([plain, ...lean]) => <li><p>{plain}</p><code>{lean.join("\n")}</code></li>)}
+        <li><p><a href="/proof">Read the full proof</a></p></li>
+      </ol>
+    </section>
 
-      <section class="row" id="proof">
-        <h2>The theorem, line by line</h2>
-        <ol class="lean">
-          {lines.map(([plain, ...lean]) => <li><p>{plain}</p><code>{lean.join("\n")}</code></li>)}
-        </ol>
-      </section>
+    <section class="row" id="limits">
+      <h2>What this leaves out</h2>
+      <ul>
+        <li><b>The depositor’s safety.</b> If an attacker gets into an empty pool first and donates 1 SOL, the next person’s 2 SOL can come back as 1.5.</li>
+        <li><b>Slashing and withdrawal fees.</b></li>
+        <li><b>The deployed program.</b> The model follows its Rust source.</li>
+      </ul>
+    </section>
 
-      <section class="row" id="limits">
-        <h2>What this leaves out</h2>
-        <ul>
-          <li><b>The depositor’s safety.</b> If an attacker gets into an empty pool first and donates 1 SOL, the next person’s 2 SOL can come back as 1.5.</li>
-          <li><b>Slashing and withdrawal fees.</b></li>
-          <li><b>The deployed program.</b> The model follows its Rust source.</li>
-        </ul>
-      </section>
+    <section class="row">
+      <h2>How we checked it</h2>
+      <div>
+        <p>
+          Lean checks every step of the proof. The model’s arithmetic also matched the real Rust
+          code on 1,000,000 test cases.
+        </p>
+        <p><a href="/proof#verify">Verify it yourself</a></p>
+        <p class="small">
+          Builds on earlier proofs by{" "}
+          <a href="https://github.com/kaylum54/lean-directory/tree/main/docs/case-studies/spl-stake-pool">Lean Directory</a>.
+          Independent of the{" "}
+          <a href="https://github.com/solana-program/stake-pool">SPL Stake Pool</a> maintainers, and not an audit.
+        </p>
+      </div>
+    </section>
+  </main>
 
-      <section class="row">
-        <h2>How we checked it</h2>
-        <div>
-          <p>
-            Lean checks every step of the proof. The model’s arithmetic also matched the real Rust
-            code on 1,000,000 test cases.
-          </p>
-          <p class="small">
-            Builds on earlier proofs by{" "}
-            <a href="https://github.com/kaylum54/lean-directory/tree/main/docs/case-studies/spl-stake-pool">Lean Directory</a>.
-            Independent of the{" "}
-            <a href="https://github.com/solana-program/stake-pool">SPL Stake Pool</a> maintainers, and not an audit.
-          </p>
-        </div>
-      </section>
-    </main>
+  <script>
+    import { animate } from "../lib/motion";
+    import { deposit, dots, slash, START, withdraw, yours } from "../lib/pool";
 
-    <footer>
-      <svg viewBox="0 0 1000 1000" aria-hidden="true">
-        <path d={dots(130, 850, 850)}></path>
-        <path class="blue" d={dots(0, 130, 850)}></path>
-      </svg>
-      <p>Undilutable is a formal verification research company.</p>
-      <nav>
-        <a href={repo}>Read the proof</a>
-        <a href="https://x.com/undilutable">Follow on X</a>
-      </nav>
-    </footer>
+    const $ = (id: string) => document.getElementById(id)!;
+    let pool = START;
+    const amount = () => 50 + Math.floor(Math.random() * 110);
 
-    <script>
-      import { animate } from "../lib/motion";
-      import { deposit, dots, slash, START, withdraw, yours } from "../lib/pool";
+    const moves = {
+      deposit: () => deposit(pool, amount()),
+      withdraw: () => withdraw(pool, Math.round((amount() * pool.supply) / pool.lamports)),
+      slash: () => slash(pool),
+    };
 
-      const $ = (id: string) => document.getElementById(id)!;
-      let pool = START;
-      const amount = () => 50 + Math.floor(Math.random() * 110);
+    // The still SVG is the page without JS or with reduced motion; otherwise the canvas takes over.
+    const moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const move = moving && animate(document.querySelector("canvas")!, { total: pool.lamports, mine: yours(pool) });
+    $("pool").classList.toggle("moving", moving);
 
-      const moves = {
-        deposit: () => deposit(pool, amount()),
-        withdraw: () => withdraw(pool, Math.round((amount() * pool.supply) / pool.lamports)),
-        slash: () => slash(pool),
-      };
+    function show(next: typeof pool, slashed: boolean) {
+      const [total, mine] = [next.lamports, yours(next)];
+      pool = next;
+      if (move) move({ total, mine }, slashed);
+      $("mine").setAttribute("d", dots(0, mine, total));
+      $("others").setAttribute("d", dots(mine, total, total));
+      $("count").textContent = String(mine);
+      $("total").textContent = total.toLocaleString("en-US");
+    }
 
-      // The still SVG is the page without JS or with reduced motion; otherwise the canvas takes over.
-      const moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const move = moving && animate(document.querySelector("canvas")!, { total: pool.lamports, mine: yours(pool) });
-      $("pool").classList.toggle("moving", moving);
+    document.querySelectorAll<HTMLButtonElement>("[data-do]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const step = moves[b.dataset.do as keyof typeof moves]();
+        show(step.pool, b.dataset.do === "slash");
+        $("note").textContent = step.note;
+      }),
+    );
 
-      function show(next: typeof pool, slashed: boolean) {
-        const [total, mine] = [next.lamports, yours(next)];
-        pool = next;
-        if (move) move({ total, mine }, slashed);
-        $("mine").setAttribute("d", dots(0, mine, total));
-        $("others").setAttribute("d", dots(mine, total, total));
-        $("count").textContent = String(mine);
-        $("total").textContent = total.toLocaleString("en-US");
-      }
+    const read = document.querySelector<HTMLElement>(".read")!;
+    const ink = () => {
+      const { top, height } = read.getBoundingClientRect();
+      // starts just before the sentence locks in place, and leaves a beat at the end to read it
+      const done = (innerHeight * 0.3 - top) / (innerHeight * 0.3 + (height - innerHeight) * 0.85);
+      read.style.setProperty("--read", String(Math.min(Math.max(done, 0), 1)));
+    };
+    addEventListener("scroll", ink, { passive: true });
+    addEventListener("resize", ink);
+    ink();
 
-      document.querySelectorAll<HTMLButtonElement>("[data-do]").forEach((b) =>
-        b.addEventListener("click", () => {
-          const step = moves[b.dataset.do as keyof typeof moves]();
-          show(step.pool, b.dataset.do === "slash");
-          $("note").textContent = step.note;
+    // Sections below the fold rise in once. Without JS they are simply there.
+    const arrive = new IntersectionObserver(
+      (seen) =>
+        seen.filter((e) => e.isIntersecting).forEach(({ target }) => {
+          arrive.unobserve(target);
+          target.classList.remove("below");
         }),
-      );
-
-      const read = document.querySelector<HTMLElement>(".read")!;
-      const ink = () => {
-        const { top, height } = read.getBoundingClientRect();
-        // starts just before the sentence locks in place, and leaves a beat at the end to read it
-        const done = (innerHeight * 0.3 - top) / (innerHeight * 0.3 + (height - innerHeight) * 0.85);
-        read.style.setProperty("--read", String(Math.min(Math.max(done, 0), 1)));
-      };
-      addEventListener("scroll", ink, { passive: true });
-      addEventListener("resize", ink);
-      ink();
-
-      // Sections below the fold rise in once. Without JS they are simply there.
-      const arrive = new IntersectionObserver(
-        (seen) =>
-          seen.filter((e) => e.isIntersecting).forEach(({ target }) => {
-            arrive.unobserve(target);
-            target.classList.remove("below");
-          }),
-        { rootMargin: "0px 0px -12% 0px" },
-      );
-      document.querySelectorAll(".row").forEach((row) => {
-        if (row.getBoundingClientRect().top < innerHeight) return;
-        row.classList.add("below");
-        arrive.observe(row);
-      });
-    </script>
-  </body>
-</html>
+      { rootMargin: "0px 0px -12% 0px" },
+    );
+    document.querySelectorAll(".row").forEach((row) => {
+      if (row.getBoundingClientRect().top < innerHeight) return;
+      row.classList.add("below");
+      arrive.observe(row);
+    });
+  </script>
+</Layout>
 
 <style is:global>
-  :root { color-scheme: light; --paper: #fff; --ink: #111; --mine: #2345d8; --soft: #666; --line: #e4e4e4; --end: #111; --edge: clamp(1.25rem, 4vw, 4rem); --bar: 4.5rem; }
-  /* the brand blue is too dark to read on black, so it lightens */
-  .dark { color-scheme: dark; --paper: #0a0a0a; --ink: #fafafa; --mine: #6f8cff; --soft: #a1a1a1; --line: rgb(255 255 255 / 0.12); --end: #171717; }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html { -webkit-text-size-adjust: 100%; scroll-padding-top: var(--bar); }
-  body {
-    font: 450 1.125rem/1.5 "Schibsted Grotesk Variable", system-ui, sans-serif;
-    color: var(--ink); background: var(--paper); overflow-x: clip; -webkit-font-smoothing: antialiased;
-  }
-  a { color: inherit; text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
-  a:hover { text-decoration-color: var(--mine); text-decoration-thickness: 2px; }
-  :focus-visible { outline: 3px solid var(--mine); outline-offset: 3px; }
-
-  main { overflow-x: clip; } /* dots can fly past the edge */
-
-  header {
-    position: sticky; top: 0; z-index: 1; height: var(--bar); padding: 0 var(--edge); background: var(--paper);
-    display: flex; align-items: center; justify-content: space-between;
-  }
-  .logo { margin-left: -0.5rem; } /* the artwork has built-in padding; pull it back to the text edge */
-  .logo svg { display: block; width: auto; height: 2.75rem; }
-  .logo [fill="#111111"] { fill: var(--ink); }
-  .logo [fill="#2345D8"] { fill: var(--mine); }
-  header nav { display: flex; align-items: center; gap: clamp(1rem, 2.5vw, 2rem); font-size: 1rem; }
-  header nav a { text-decoration: none; padding: 0.6rem 0; }
-  header nav a:hover { color: var(--mine); }
-
   .hero {
     display: grid; min-height: calc(100svh - var(--bar)); padding: 0 var(--edge) clamp(1.5rem, 4vw, 3rem);
     grid-template: "head pool" 1fr "play pool" auto / minmax(0, 1fr) min(56vw, 100svh - var(--bar) - 3rem);
@@ -274,7 +180,7 @@ const description =
   .head { grid-area: head; align-self: center; padding-block: 1.5rem; }
   .head p { margin-top: 1.5rem; max-width: 31ch; font-size: 1.25rem; line-height: 1.45; }
   .head b { font-weight: 600; color: var(--mine); }
-  h1 { max-width: 12ch; font-size: clamp(2.5rem, min(4.8vw, 8.5svh), 5rem); font-weight: 500; line-height: 1.04; letter-spacing: -0.04em; }
+  h1 { max-width: 12ch; }
   h1 span { color: var(--mine); }
   #note { display: block; color: var(--soft); }
   #pool { grid-area: pool; align-self: center; width: 100%; position: relative; }
@@ -320,50 +226,16 @@ const description =
       color: color-mix(in srgb, var(--mine) calc(var(--off) * 100%), var(--ink));
     }
   }
-  @supports (animation-timeline: view()) {
-    @media (prefers-reduced-motion: no-preference) {
-      footer svg { animation: turn linear both; animation-timeline: view(); }
-    }
-  }
-  @keyframes turn { from { rotate: -24deg; } to { rotate: 24deg; } }
-
-  .row {
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1.5rem 2rem;
-    margin: 0 var(--edge); padding: 1.75rem 0 clamp(5rem, 11vw, 9rem); border-top: 1px solid var(--line);
-  }
   .row > * { transition: opacity 600ms cubic-bezier(0.22, 1, 0.36, 1), translate 600ms cubic-bezier(0.22, 1, 0.36, 1); }
   .row > :last-child { transition-delay: 90ms; }
   .row.below > * { opacity: 0; translate: 0 16px; }
-  h2 { font-size: 1.125rem; font-weight: 550; line-height: 1.5; }
-  .row p, .row li { font-size: clamp(1.375rem, 2.1vw, 1.875rem); line-height: 1.35; letter-spacing: -0.018em; max-width: 32em; text-wrap: pretty; }
-  .row li { list-style: none; color: var(--soft); }
-  .row li + li { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
-  .row li b { font-weight: 500; color: var(--ink); }
   .lean li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem 2rem; max-width: none; }
   .lean p { color: var(--ink); }
   .lean code { padding-top: 0.45em; font: 0.9375rem/1.7 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0; white-space: pre-wrap; }
-  .lean li:last-child :is(p, code) { color: var(--mine); }
-  .row .small { margin-top: 1.75rem; font-size: 1rem; line-height: 1.55; letter-spacing: 0; color: var(--soft); max-width: 60ch; }
-
-  footer {
-    position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 4rem;
-    min-height: min(80svh, 44rem); padding: clamp(3rem, 7vw, 6rem) var(--edge) clamp(2rem, 4vw, 3rem); color: #fff; background: var(--end);
-  }
-  footer p { position: relative; max-width: 13ch; font-size: clamp(2rem, 4.8vw, 4.5rem); font-weight: 500; line-height: 1.08; letter-spacing: -0.035em; }
-  footer nav { position: relative; display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; }
-  footer a { padding: 0.5rem 0; }
-  footer a:hover { text-decoration-color: #fff; }
-  footer svg { position: absolute; width: max(62vw, 44rem); right: -12vw; top: 50%; margin-top: calc(max(62vw, 44rem) / -2); }
-  footer path { stroke: #fff; }
-  footer .blue { stroke: var(--mine); }
-
-  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+  .lean li:nth-last-child(2) :is(p, code) { color: var(--mine); }
   @media (prefers-reduced-motion: reduce) { .row.below > * { translate: none; } }
 
   @media (max-width: 52rem) {
-    :root { --bar: 4rem; }
-    .logo svg { height: 2.25rem; }
-    header nav a[href^="#"] { display: none; }
     .hero { min-height: 0; grid-template: "head" "pool" "play" / minmax(0, 1fr); row-gap: 0.5rem; }
     .head { padding-block: 0.75rem; }
     .head p { margin-top: 0.75rem; font-size: 1.0625rem; max-width: none; }
@@ -371,13 +243,8 @@ const description =
     #pool { max-width: 34rem; justify-self: center; }
     .play { margin-top: 0.75rem; }
     .play button { flex: 1; padding: 0 0.5rem; }
-    .row { grid-template-columns: minmax(0, 1fr); }
     .lean li { grid-template-columns: minmax(0, 1fr); }
     .lean code { padding: 0; font-size: 0.875rem; }
-    footer { min-height: 40rem; }
-    footer svg { width: 40rem; right: -14rem; top: auto; bottom: -15rem; margin: 0; }
-    footer nav { order: -1; }
-    footer p { order: -2; }
-    footer { justify-content: flex-start; gap: 1.5rem; }
   }
+  .row p + p { margin-top: 1rem; }
 </style>
