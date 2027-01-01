@@ -1,0 +1,222 @@
+---
+import "@fontsource-variable/schibsted-grotesk";
+import font from "@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2?url";
+import logo from "../assets/logo.svg?raw";
+import source from "../../../Undilutable.lean?raw";
+import { dots, START, yours } from "../lib/pool";
+
+// Quoted from the proof file at build time, so the page cannot drift from it.
+const theorem = source.match(/theorem undilutable [\s\S]*?before ≤ after/)?.[0];
+if (!theorem) throw new Error("undilutable theorem not found in Undilutable.lean");
+
+const mine = yours(START);
+const all = START.lamports;
+const title = "Undilutable";
+const description =
+  "Proved in Lean, on a model of SPL Stake Pool: no deposit or withdrawal can lower what your pool tokens pay out.";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  </head>
+  <body>
+    <main>
+      <section class="hero">
+        <div class="logo" set:html={logo} />
+        <div class="head">
+          <h1>Deposits and withdrawals can’t dilute <span>your pool tokens.</span></h1>
+          <p>Proved in Lean, on a model of SPL Stake Pool. Each dot is one lamport. <b>The blue ones are yours.</b></p>
+        </div>
+
+        <svg id="pool" viewBox="0 0 1000 1000" role="img" aria-label="The pool, drawn as one dot per lamport">
+          <path id="others" d={dots(mine, all, all)}></path>
+          <path id="moving"></path>
+          <path id="mine" d={dots(0, mine, all)}></path>
+          <path id="gained"></path>
+        </svg>
+
+        <div class="play">
+          <div class="buttons">
+            <button data-do="deposit">Deposit</button>
+            <button data-do="withdraw">Withdraw</button>
+            <button data-do="slash" class="line">Slash</button>
+          </div>
+          <p aria-live="polite">
+            <b><span id="count">{mine}</span> yours</b>, <span id="total">{all.toLocaleString("en-US")}</span> in the pool.
+            <span id="note">Go on, try to take a blue one.</span>
+          </p>
+        </div>
+      </section>
+
+      <section class="say">
+        <p>
+          Every deposit and withdrawal gets rounded. SPL Stake Pool rounds down what the person
+          moving receives, so the people who stay never pay for it.
+        </p>
+        <pre tabindex="0" aria-label="The theorem in Lean"><code>{theorem}</code></pre>
+      </section>
+
+      <section class="say">
+        <h2>What this leaves out</h2>
+        <ul>
+          <li>The depositor’s safety. If an attacker gets into an empty pool first and donates 1 SOL, the next person’s 2 SOL can come back as 1.5.</li>
+          <li>Slashing and withdrawal fees.</li>
+          <li>The deployed program. The model follows its Rust source.</li>
+        </ul>
+      </section>
+
+      <section class="say">
+        <h2>Check it yourself</h2>
+        <p class="cmd"><code id="cmd">./check.sh</code> <button id="copy" class="line">Copy</button> <a href="https://github.com/undilutable/stake-pool-lean">Code on GitHub</a></p>
+        <p class="small">
+          Rechecks the proof, then compares its arithmetic with the real Rust on a million cases.
+          Builds on earlier proofs by{" "}
+          <a href="https://github.com/kaylum54/lean-directory/tree/main/docs/case-studies/spl-stake-pool">Lean Directory</a>.
+          Independent of the{" "}
+          <a href="https://github.com/solana-program/stake-pool">SPL Stake Pool</a> maintainers, and not an audit.
+        </p>
+      </section>
+    </main>
+
+    <script>
+      import { deposit, dots, slash, START, withdraw, yours } from "../lib/pool";
+
+      const $ = (id: string) => document.getElementById(id)!;
+      const still = matchMedia("(prefers-reduced-motion: reduce)");
+      let pool = START;
+      const amount = () => 50 + Math.floor(Math.random() * 110);
+
+      const moves = {
+        deposit: () => deposit(pool, amount()),
+        withdraw: () => withdraw(pool, Math.round((amount() * pool.supply) / pool.lamports)),
+        slash: () => slash(pool),
+      };
+
+      function show(next: typeof pool) {
+        const [was, now] = [pool.lamports, next.lamports];
+        const [had, have] = [yours(pool), yours(next)];
+        const scale = Math.max(was, now);
+        const draw = (id: string, from: number, to: number) => $(id).setAttribute("d", dots(from, to, scale));
+        pool = next;
+
+        draw("mine", 0, have);
+        draw("others", have, Math.min(was, now));
+        draw("moving", Math.max(have, Math.min(was, now)), scale);
+        draw("gained", had, have);
+        document.querySelectorAll("#moving, #gained").forEach((e) => e.getAnimations().forEach((a) => a.cancel()));
+
+        const away = { transform: "scale(1.35)", opacity: 0 };
+        const home = { transform: "scale(1)", opacity: 1 };
+        const arriving = now > was;
+        $("moving").animate(arriving ? [away, home] : [home, away], {
+          duration: still.matches ? 0 : arriving ? 520 : 380,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          fill: "both",
+        });
+        $("gained").animate([{ strokeWidth: 44 }, { strokeWidth: 15 }], {
+          duration: still.matches ? 0 : 700,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        });
+        $("count").textContent = String(have);
+        $("total").textContent = now.toLocaleString("en-US");
+      }
+
+      document.querySelectorAll<HTMLButtonElement>("[data-do]").forEach((b) =>
+        b.addEventListener("click", () => {
+          const step = moves[b.dataset.do as keyof typeof moves]();
+          show(step.pool);
+          $("note").textContent = step.note;
+        }),
+      );
+
+      $("copy").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText($("cmd").textContent!);
+          $("copy").textContent = "Copied";
+          setTimeout(() => ($("copy").textContent = "Copy"), 1500);
+        } catch {
+          getSelection()!.selectAllChildren($("cmd")); // clipboard blocked: leave it selected
+        }
+      });
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  :root { --ink: #111; --mine: #2345d8; --soft: #666; --edge: clamp(1.25rem, 4vw, 4rem); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font: 500 1.125rem/1.5 "Schibsted Grotesk Variable", system-ui, sans-serif;
+    color: var(--ink); background: #fff; overflow-x: clip;
+  }
+  a { color: inherit; text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+  a:hover { text-decoration-color: var(--mine); text-decoration-thickness: 2px; }
+  :focus-visible { outline: 3px solid var(--mine); outline-offset: 3px; }
+
+  .hero {
+    display: grid; min-height: 100svh; padding: clamp(1.25rem, 3vw, 2.25rem) var(--edge) clamp(1.5rem, 4vw, 3rem);
+    grid-template: "name pool" auto "head pool" 1fr "play pool" auto / minmax(0, 1fr) min(58vw, 100svh - 4rem);
+    column-gap: 2rem;
+  }
+  /* the artwork has built-in padding; pull it back to the text edge */
+  .logo { grid-area: name; margin: -0.6rem 0 0 -0.55rem; }
+  .logo svg { display: block; width: auto; height: 3.5rem; }
+  .head { grid-area: head; align-self: center; padding-block: 1.5rem; }
+  .head p { margin-top: 1.5rem; max-width: 31ch; font-size: 1.25rem; line-height: 1.4; }
+  .head b { color: var(--mine); }
+  h1 {
+    max-width: 12ch; font-size: clamp(2.5rem, min(5vw, 8.5svh), 5rem); font-weight: 700; line-height: 1; letter-spacing: -0.04em;
+  }
+  h1 span { color: var(--mine); }
+  #note { display: block; }
+  #pool { grid-area: pool; align-self: center; width: 100%; overflow: visible; }
+  #pool path { fill: none; stroke: var(--ink); stroke-width: 15; stroke-linecap: round; transform-origin: 500px 500px; }
+  #pool #mine, #pool #gained { stroke: var(--mine); }
+  .play { grid-area: play; }
+  .play p { margin-top: 1rem; min-height: 4.5em; max-width: 34ch; font-variant-numeric: lining-nums; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  button {
+    font: inherit; font-weight: 650; min-height: 3rem; padding: 0 1.35rem; cursor: pointer;
+    color: #fff; background: var(--ink); border: 2px solid var(--ink);
+  }
+  button.line { color: var(--ink); background: none; }
+  button:hover { background: var(--mine); border-color: var(--mine); color: #fff; }
+  button:active { transform: scale(0.96); }
+
+  .say { padding: clamp(3rem, 8vw, 7rem) var(--edge) 0; }
+  .hero + .say { padding-top: clamp(1.5rem, 3vw, 2.5rem); }
+  .say:last-child { padding-bottom: clamp(3rem, 8vw, 7rem); }
+  .say > p, .say li { font-size: clamp(1.375rem, 2.4vw, 2rem); line-height: 1.3; letter-spacing: -0.015em; max-width: 36em; text-wrap: pretty; }
+  h2 { font-size: clamp(1.375rem, 2.4vw, 2rem); line-height: 1.3; letter-spacing: -0.015em; font-weight: 700; margin-bottom: 1.25rem; }
+  li { list-style: none; color: var(--soft); }
+  li + li { margin-top: 0.6em; }
+  pre { margin-top: 2.5rem; overflow-x: auto; font: 0.9375rem/1.75 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  .cmd { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
+  .cmd code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  .cmd a { font-size: 1.125rem; letter-spacing: 0; }
+  .cmd button { font-size: 1rem; letter-spacing: 0; min-height: 2.75rem; }
+  .say > .small { margin-top: 1.5rem; font-size: 1rem; line-height: 1.55; letter-spacing: 0; color: var(--soft); max-width: 60ch; }
+
+  @media (max-width: 52rem) {
+    .hero { min-height: 0; grid-template: "name" "head" "pool" "play" / minmax(0, 1fr); row-gap: 0.5rem; }
+    .head { padding-block: 0.75rem; }
+    .head p { margin-top: 0.75rem; font-size: 1.0625rem; max-width: none; }
+    h1 { max-width: none; font-size: clamp(2.25rem, 10vw, 4rem); }
+    #pool { max-width: 34rem; justify-self: center; }
+    .play { margin-top: 0.75rem; }
+    pre { font-size: 0.8125rem; }
+    .play button { flex: 1; padding: 0 0.5rem; }
+  }
+</style>
