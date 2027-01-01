@@ -1,0 +1,4 @@
+{
+  "framework": "astro",
+  "buildCommand": "npm test && npm run build"
+}

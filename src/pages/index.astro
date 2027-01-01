@@ -2,12 +2,10 @@
 import "@fontsource-variable/schibsted-grotesk";
 import font from "@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2?url";
 import logo from "../assets/logo.svg?raw";
-import source from "../../../Undilutable.lean?raw";
+import theorem from "../theorem.lean?raw";
 import { dots, START, yours } from "../lib/pool";
 
-// Quoted from the proof file at build time, so the page cannot drift from it.
-const theorem = source.match(/theorem undilutable [\s\S]*?before ≤ after/)?.[0];
-if (!theorem) throw new Error("undilutable theorem not found in Undilutable.lean");
+// The statement of `undilutable`, copied from Undilutable.lean in stake-pool-lean. Update both together.
 
 const mine = yours(START);
 const all = START.lamports;
@@ -72,7 +70,7 @@ const description =
           Every deposit and withdrawal gets rounded. SPL Stake Pool rounds down what the person
           moving receives, so the people who stay never pay for it.
         </p>
-        <pre tabindex="0" aria-label="The theorem in Lean"><code>{theorem}</code></pre>
+        <pre tabindex="0" aria-label="The theorem in Lean"><code>{theorem.trim()}</code></pre>
       </section>
 
       <section class="say">
@@ -91,7 +89,7 @@ const description =
           code on 1,000,000 test cases.
         </p>
         <p class="small">
-          The code isn’t public yet. Builds on earlier proofs by{" "}
+          Read <a href="https://github.com/undilutable/stake-pool-lean">the full proof on GitHub</a>. Builds on earlier proofs by{" "}
           <a href="https://github.com/kaylum54/lean-directory/tree/main/docs/case-studies/spl-stake-pool">Lean Directory</a>.
           Independent of the{" "}
           <a href="https://github.com/solana-program/stake-pool">SPL Stake Pool</a> maintainers, and not an audit.

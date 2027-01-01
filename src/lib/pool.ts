@@ -1,4 +1,4 @@
-/** The pool maths from Undilutable.lean, on numbers small enough to draw every lamport. */
+/** The pool maths from Undilutable.lean in stake-pool-lean, on numbers small enough to draw every lamport. */
 export type Pool = { lamports: number; supply: number };
 export type Step = { pool: Pool; note: string };
 
