@@ -14,7 +14,11 @@ const REACH = 120; // how far the cursor pushes
 export function animate(canvas: HTMLCanvasElement, start: { total: number; mine: number }) {
   const ctx = canvas.getContext("2d")!;
   const css = getComputedStyle(document.documentElement);
-  const [ink, blue] = ["--ink", "--mine"].map((v) => css.getPropertyValue(v));
+  let ink = "";
+  let blue = "";
+  const paint = () => ([ink, blue] = ["--ink", "--mine"].map((v) => css.getPropertyValue(v)));
+  paint();
+  new MutationObserver(paint).observe(document.documentElement, { attributeFilter: ["class"] });
   let { mine } = start;
   let gone: Gone[] = [];
   const at = (i: number, total: number): Dot => {

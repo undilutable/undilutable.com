@@ -1,6 +1,7 @@
 ---
 import "@fontsource-variable/schibsted-grotesk";
 import font from "@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2?url";
+import ModeToggle from "../components/ModeToggle.astro";
 import logo from "../assets/logo.svg?raw";
 import theorem from "../theorem.lean?raw";
 import { deposit, dots, START, yours } from "../lib/pool";
@@ -52,6 +53,24 @@ const description =
     <meta property="og:image:alt" content="Deposits and withdrawals can’t dilute your pool tokens. A pool of dots with yours in blue." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#ffffff" />
+    <script is:inline>
+      // Runs before anything is drawn, so a dark page never flashes white.
+      (() => {
+        const system = matchMedia("(prefers-color-scheme: dark)");
+        let theme = "system";
+        window.setTheme = (next) => {
+          theme = next;
+          const dark = theme === "dark" || (theme !== "light" && system.matches);
+          document.documentElement.classList.toggle("dark", dark);
+          document.querySelector("meta[name=theme-color]").content = dark ? "#0a0a0a" : "#ffffff";
+        };
+        system.addEventListener("change", () => setTheme(theme));
+        try {
+          theme = localStorage.getItem("theme") ?? theme;
+        } catch {} // storage blocked: follow the system
+        setTheme(theme);
+      })();
+    </script>
     <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -63,6 +82,7 @@ const description =
         <a href="#proof">Proof</a>
         <a href="#limits">Limits</a>
         <a href={repo}>GitHub</a>
+        <ModeToggle />
       </nav>
     </header>
 
@@ -219,12 +239,14 @@ const description =
 </html>
 
 <style is:global>
-  :root { --ink: #111; --mine: #2345d8; --soft: #666; --line: #e4e4e4; --edge: clamp(1.25rem, 4vw, 4rem); --bar: 4.5rem; }
+  :root { color-scheme: light; --paper: #fff; --ink: #111; --mine: #2345d8; --soft: #666; --line: #e4e4e4; --end: #111; --edge: clamp(1.25rem, 4vw, 4rem); --bar: 4.5rem; }
+  /* the brand blue is too dark to read on black, so it lightens */
+  .dark { color-scheme: dark; --paper: #0a0a0a; --ink: #fafafa; --mine: #6f8cff; --soft: #a1a1a1; --line: rgb(255 255 255 / 0.12); --end: #171717; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html { -webkit-text-size-adjust: 100%; scroll-padding-top: var(--bar); }
   body {
     font: 450 1.125rem/1.5 "Schibsted Grotesk Variable", system-ui, sans-serif;
-    color: var(--ink); background: #fff; overflow-x: clip; -webkit-font-smoothing: antialiased;
+    color: var(--ink); background: var(--paper); overflow-x: clip; -webkit-font-smoothing: antialiased;
   }
   a { color: inherit; text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
   a:hover { text-decoration-color: var(--mine); text-decoration-thickness: 2px; }
@@ -233,12 +255,14 @@ const description =
   main { overflow-x: clip; } /* dots can fly past the edge */
 
   header {
-    position: sticky; top: 0; z-index: 1; height: var(--bar); padding: 0 var(--edge); background: #fff;
+    position: sticky; top: 0; z-index: 1; height: var(--bar); padding: 0 var(--edge); background: var(--paper);
     display: flex; align-items: center; justify-content: space-between;
   }
   .logo { margin-left: -0.5rem; } /* the artwork has built-in padding; pull it back to the text edge */
   .logo svg { display: block; width: auto; height: 2.75rem; }
-  header nav { display: flex; gap: clamp(1rem, 2.5vw, 2rem); font-size: 1rem; }
+  .logo [fill="#111111"] { fill: var(--ink); }
+  .logo [fill="#2345D8"] { fill: var(--mine); }
+  header nav { display: flex; align-items: center; gap: clamp(1rem, 2.5vw, 2rem); font-size: 1rem; }
   header nav a { text-decoration: none; padding: 0.6rem 0; }
   header nav a:hover { color: var(--mine); }
 
@@ -263,13 +287,13 @@ const description =
   .play p { margin-top: 1rem; min-height: 4.5em; max-width: 34ch; }
   .play b { font-weight: 600; }
   .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-  button {
+  .buttons button {
     font: inherit; font-weight: 550; min-height: 3rem; padding: 0 1.35rem; cursor: pointer;
-    color: #fff; background: var(--ink); border: 1.5px solid var(--ink); transition: background-color 150ms, border-color 150ms, color 150ms, transform 120ms;
+    color: var(--paper); background: var(--ink); border: 1.5px solid var(--ink); transition: background-color 150ms, border-color 150ms, color 150ms, transform 120ms;
   }
-  button.line { color: var(--ink); background: none; }
-  button:hover { background: var(--mine); border-color: var(--mine); color: #fff; }
-  button:active { transform: scale(0.97); }
+  .buttons .line { color: var(--ink); background: none; }
+  .buttons button:hover { background: var(--mine); border-color: var(--mine); color: var(--paper); }
+  .buttons button:active { transform: scale(0.97); }
 
   /* The sentence holds still while scrolling inks it in, word by word. --read goes 0 to 1. */
   .read { padding: 0 var(--edge); }
@@ -323,7 +347,7 @@ const description =
 
   footer {
     position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 4rem;
-    min-height: min(80svh, 44rem); padding: clamp(3rem, 7vw, 6rem) var(--edge) clamp(2rem, 4vw, 3rem); color: #fff; background: var(--ink);
+    min-height: min(80svh, 44rem); padding: clamp(3rem, 7vw, 6rem) var(--edge) clamp(2rem, 4vw, 3rem); color: #fff; background: var(--end);
   }
   footer p { position: relative; max-width: 13ch; font-size: clamp(2rem, 4.8vw, 4.5rem); font-weight: 500; line-height: 1.08; letter-spacing: -0.035em; }
   footer nav { position: relative; display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; }
