@@ -64,15 +64,9 @@ const commands = `git clone ${repo}\ncd stake-pool-lean\nlake build Undilutable`
   .intro { padding: clamp(3rem, 8vw, 7rem) var(--edge); }
   .intro p { margin-top: 1.5rem; max-width: 36ch; font-size: 1.25rem; line-height: 1.45; }
   .proof .row { padding-bottom: clamp(3rem, 6vw, 5rem); }
-  .proof pre { overflow-x: auto; font: 0.875rem/1.7 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
-  .proof pre code { font: inherit; }
-  .proof .commands { margin: 1.25rem 0; padding: 1.25rem 1.5rem; border: 1px solid var(--line); }
-  .proof .astro-code { background: none !important; }
-  .dark .proof .astro-code span { color: var(--shiki-dark) !important; }
   .note { position: sticky; top: calc(var(--bar) + 1.75rem); align-self: start; }
   .row .note p { margin-top: 0.5rem; max-width: 34ch; font-size: 1.125rem; line-height: 1.5; letter-spacing: 0; color: var(--soft); }
   @media (max-width: 52rem) {
     .note { position: static; }
-    .proof pre { font-size: 0.8125rem; }
   }
 </style>

@@ -6,7 +6,13 @@ import logo from "../assets/logo.svg?raw";
 import { dots } from "../lib/pool";
 import { repo } from "../lib/proof";
 
-const { title, description, path = "/" } = Astro.props;
+const {
+  title,
+  description,
+  path = "/",
+  image = "/og.png",
+  imageAlt = "Deposits and withdrawals can’t dilute your pool tokens. A pool of dots with yours in blue.",
+} = Astro.props;
 const url = `https://undilutable.com${path}`;
 ---
 
@@ -22,10 +28,10 @@ const url = `https://undilutable.com${path}`;
     <link rel="canonical" href={url} />
     <meta property="og:url" content={url} />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="https://undilutable.com/og.png" />
+    <meta property="og:image" content={`https://undilutable.com${image}`} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Deposits and withdrawals can’t dilute your pool tokens. A pool of dots with yours in blue." />
+    <meta property="og:image:alt" content={imageAlt} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#ffffff" />
     <script is:inline>
@@ -55,6 +61,7 @@ const url = `https://undilutable.com${path}`;
       <a class="logo" href="/" aria-label="Undilutable, home" set:html={logo} />
       <nav>
         <a href="/proof">Proof</a>
+        <a class="wide" href="/alpenglow">Alpenglow</a>
         <a class="wide" href="/#limits">Limits</a>
         <a href={repo}>GitHub</a>
         <ModeToggle />
@@ -124,6 +131,21 @@ const url = `https://undilutable.com${path}`;
   .row li b { font-weight: 500; color: var(--ink); }
   .row .small { margin-top: 1.75rem; font-size: 1rem; line-height: 1.55; letter-spacing: 0; color: var(--soft); max-width: 60ch; }
 
+  pre { overflow-x: auto; font: 0.875rem/1.7 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  pre code { font: inherit; }
+  .commands { margin: 1.25rem 0; padding: 1.25rem 1.5rem; border: 1px solid var(--line); }
+  .astro-code { background: none !important; }
+  .dark .astro-code span { color: var(--shiki-dark) !important; }
+
+  .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .buttons button {
+    font: inherit; font-weight: 550; min-height: 3rem; padding: 0 1.35rem; cursor: pointer;
+    color: var(--paper); background: var(--ink); border: 1.5px solid var(--ink); transition: background-color 150ms, border-color 150ms, color 150ms, transform 120ms;
+  }
+  .buttons .line { color: var(--ink); background: none; }
+  .buttons button:hover { background: var(--mine); border-color: var(--mine); color: var(--paper); }
+  .buttons button:active { transform: scale(0.97); }
+
   footer {
     position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 4rem;
     min-height: min(80svh, 44rem); padding: clamp(3rem, 7vw, 6rem) var(--edge) clamp(2rem, 4vw, 3rem); color: #fff; background: var(--end);
@@ -133,7 +155,7 @@ const url = `https://undilutable.com${path}`;
   footer a { padding: 0.5rem 0; }
   footer a:hover { text-decoration-color: #fff; }
   footer svg { position: absolute; width: max(62vw, 44rem); right: -12vw; top: 50%; margin-top: calc(max(62vw, 44rem) / -2); }
-  footer path { stroke: #fff; }
+  footer path { fill: none; stroke: #fff; stroke-width: 15; stroke-linecap: round; }
   footer .blue { stroke: var(--mine); }
 
   @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
@@ -143,6 +165,7 @@ const url = `https://undilutable.com${path}`;
     .logo svg { height: 2.25rem; }
     header nav .wide { display: none; }
     .row { grid-template-columns: minmax(0, 1fr); }
+    pre { font-size: 0.8125rem; }
     footer { min-height: 40rem; }
     footer svg { width: 40rem; right: -14rem; top: auto; bottom: -15rem; margin: 0; }
     footer nav { order: -1; }

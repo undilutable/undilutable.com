@@ -1,0 +1,270 @@
+---
+import { Code } from "astro:components";
+import Layout from "../layouts/Layout.astro";
+// The proof lives here. /alpenglow.lean serves this same file.
+import file from "../Alpenglow.lean?raw";
+
+// The board below draws these two runs. The build fails if the proof stops being about them.
+const drawn = [
+  `by' others (.notar 1) ++ by' [0] (.skip 4) ++ by' others (.final 4) ++
+  skips [5, 6, 7] ++
+  by' [0] (.notar 2) ++ by' others (.skip 8) ++ by' others (.notarFb 2) ++
+  skips [9, 10, 11] ++
+  by' all5 (.notar 3) ++ by' all5 (.final 12)`,
+  `skips [1, 2, 3, 4, 5, 6, 7] ++ by' all5 (.notar 2) ++
+  skips [9, 10, 11] ++ by' all5 (.notar 3) ++ by' all5 (.final 12)`,
+];
+if (!drawn.every((run) => file.includes(run))) throw new Error("Alpenglow.lean changed: update the board");
+const theorem = file.match(/^theorem traceless_fork :[\s\S]*?(?= :=\n)/m)![0];
+
+const themes = { light: "github-light-high-contrast", dark: "github-dark-high-contrast" } as const;
+const commands = "curl -O https://undilutable.com/alpenglow.lean\nlean +leanprover/lean4:v4.36.0 alpenglow.lean";
+
+const steps = [
+  ["Block 1 is final.", "Four of five validators vote for it, and that’s 80% of the stake. The blue one skips, which is allowed."],
+  ["Blue casts one bad vote.", "Block 2 ignores block 1 and builds on genesis. The others refuse it and skip. Blue votes for it anyway."],
+  ["The rules bring the others along.", "With 20% for block 2 and 80% skipping, honest validators may cast a fallback vote. In the first slot of a leader’s turn, the paper has them do it without checking the block’s parent."],
+  ["Now two chains are final.", "Block 2 has enough votes to build on, so everyone finalizes block 3. It conflicts with block 1."],
+  ["Now look at blue’s votes alone.", "Here is another run, where all five are honest and slot 4 really was skipped. Everyone else’s votes changed. Blue’s are exactly the same."],
+];
+
+// [label, steps it shows in]
+type Mark = [string, string];
+const slots: { slot: number; blue: Mark[]; fork: Mark[]; honest: Mark[] }[] = [
+  { slot: 4, blue: [["Skip", "12345"]], fork: [["Block 1", "1234"], ["Finalize", "1234"]], honest: [["Skip", "5"]] },
+  { slot: 8, blue: [["Block 2", "2345"]], fork: [["Skip", "234"], ["Fallback 2", "34"]], honest: [["Block 2", "5"]] },
+  { slot: 12, blue: [["Block 3", "45"], ["Finalize", "45"]], fork: [["Block 3", "45"], ["Finalize", "45"]], honest: [] },
+];
+// state of each block in steps 1 to 5
+const blocks = [
+  { name: "Block 1", at: "one", states: ["Final", "Final", "Final", "Final", "Skipped"] },
+  { name: "Block 2", at: "two", states: ["", "Proposed", "Certified", "Final", "Final"] },
+  { name: "Block 3", at: "three", states: ["", "", "", "Final", "Final"] },
+];
+---
+
+<Layout
+  title="If Alpenglow forks, can you prove who cheated? | Undilutable"
+  description="Proved in Lean, on a model of the Alpenglow white paper: in the same slot, the votes always expose the cheaters. Across slots, a cheater’s own votes may not."
+  image="/og-alpenglow.png"
+  imageAlt="If Alpenglow forks, can you prove who cheated?"
+  path="/alpenglow"
+>
+  <main>
+    <section class="fork">
+      <div class="top">
+        <h1>If Alpenglow forks, can you prove <span>who cheated?</span></h1>
+        <p>
+          In the same slot, always. Across slots, not from the cheater’s votes alone.
+          Proved in Lean, on a model of the white paper of Solana’s consensus.
+        </p>
+        <p class="calm">
+          This is not a practical attack. It takes 20% of all stake, where the paper stops promising safety.
+        </p>
+      </div>
+
+      <div class="board" id="board" data-step="4">
+        <div class="tree">
+          <div class="block genesis" data-state="Final"><b>Genesis</b></div>
+          <i class="link one"></i><i class="link two"></i><i class="link three"></i>
+          {blocks.map(({ name, at, states }) => (
+            <div class={`block ${at}`} data-states={states.join()} data-state={states[3]}>
+              <b>{name}</b><small>{states[3]}</small>
+            </div>
+          ))}
+        </div>
+        <table>
+          <thead><tr><th><span class="sr">Validator</span></th>{slots.map(({ slot }) => <th scope="col">Slot {slot}</th>)}</tr></thead>
+          <tbody>
+            {[0, 1, 2, 3, 4].map((v) => (
+              <tr class={v ? "" : "blue"}>
+                <th scope="row"><i class="who"></i><span>20%</span><span class="sr">{v ? `, validator ${v}` : ", the cheater"}</span></th>
+                {slots.map(({ blue, fork, honest }) => (
+                  <td><div class="cell">
+                    {(v ? [fork, honest] : [blue]).map((marks) => (
+                      <div class="marks">{marks.map(([label, on]) => <span data-on={on} class:list={{ off: !on.includes("4") }}>{label}</span>)}</div>
+                    ))}
+                  </div></td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p class="between">Everyone skips the slots in between.</p>
+      </div>
+
+      <div class="tell">
+        <ol id="steps" aria-live="polite">
+          {steps.map(([head, body]) => <li><b>{head}</b> {body}</li>)}
+        </ol>
+        <div class="buttons" id="controls" hidden>
+          <button id="next">Next</button>
+          <button id="back" class="line">Back</button>
+          <span id="count"></span>
+        </div>
+      </div>
+    </section>
+
+    <script is:inline>
+      // Inline, so the first step is set before anything is drawn. Without JS the finished fork and every step show.
+      (() => {
+        const $ = (id) => document.getElementById(id);
+        const board = $("board");
+        const steps = [...$("steps").children];
+        let step = 1;
+        const show = () => {
+          board.dataset.step = step;
+          steps.forEach((li, i) => (li.hidden = i !== step - 1));
+          board.querySelectorAll("[data-on]").forEach((m) => m.classList.toggle("off", !m.dataset.on.includes(step)));
+          board.querySelectorAll("[data-states]").forEach((b) => {
+            const state = b.dataset.states.split(",")[step - 1];
+            b.dataset.state = state;
+            b.querySelector("small").textContent = state;
+          });
+          $("back").disabled = step === 1;
+          $("next").textContent = step === steps.length ? "Start over" : "Next";
+          $("count").textContent = `${step} of ${steps.length}`;
+        };
+        $("next").onclick = () => { step = (step % steps.length) + 1; show(); };
+        $("back").onclick = () => { step = Math.max(1, step - 1); show(); };
+        $("controls").hidden = false;
+        show();
+      })();
+    </script>
+
+    <section class="row">
+      <h2>In the same slot, cheaters are exposed</h2>
+      <div>
+        <p>A final block needs votes from at least 60% of the stake. If two blocks in one slot both get that, at least 20% signed for both.</p>
+        <div class="overlap" role="img" aria-label="Two groups of 60% among five validators share one validator">
+          <div class="a">Block A</div>
+          {[0, 1, 2, 3, 4].map((i) => <i class:list={["who", { both: i === 2 }]}></i>)}
+          <div class="b">Block B</div>
+        </div>
+        <p class="small">Honest validators never sign for two blocks in one slot, so this evidence never points at one of them.</p>
+      </div>
+    </section>
+
+    <section class="row">
+      <h2>What this doesn’t say</h2>
+      <ul>
+        <li><b>That Alpenglow’s safety claim is wrong.</b> The paper assumes less than 20% of stake is dishonest. This example uses exactly 20%.</li>
+        <li><b>That the cheater can’t be caught.</b> Its bad vote needed proof that slot 4 was skipped. There is none, so asking for it would expose the cheater.</li>
+        <li><b>That it works on Solana today.</b> We modelled the white paper (v1.2). From reading its code, Agave also rejects blocks that branch off before its root, and its leaders build on the earliest ready block. We haven’t checked Firedancer.</li>
+        <li><b>That it’s easy.</b> The cheater has to lead slot 8 or work with its leader, and the next leader has to build on block 2.</li>
+      </ul>
+    </section>
+
+    <section class="row" id="verify">
+      <h2>Verify it yourself</h2>
+      <div>
+        <p><a href="https://lean-lang.org/install/">Install Lean</a>, then run:</p>
+        <pre class="commands" tabindex="0"><code>{commands}</code></pre>
+        <p>If it prints no errors, Lean accepted every step.</p>
+        <p class="small">
+          Lean can’t tell you whether our model matches the <a href="https://www.anza.xyz/alpenglow-1-1">white paper</a>. For that, compare them.
+          Others have already <a href="https://github.com/gatherdotfan/clean/blob/main/proofs/Proofs/AlpenglowSafety.lean">proved in Lean</a> that
+          Alpenglow is safe below 20%. Independent of Anza and the Alpenglow authors, and not an audit.
+        </p>
+      </div>
+    </section>
+
+    <section class="row">
+      <h2>The theorem</h2>
+      <div>
+        <Code code={theorem} lang="lean" themes={themes} />
+        <details>
+          <summary>Show the full proof</summary>
+          <Code code={file.trimEnd()} lang="lean" themes={themes} />
+        </details>
+      </div>
+    </section>
+  </main>
+</Layout>
+
+<style is:global>
+  .fork {
+    display: grid; min-height: calc(100svh - var(--bar)); padding: 0 var(--edge) clamp(3rem, 6vw, 5rem); column-gap: clamp(2rem, 5vw, 5rem);
+    grid-template: "top board" 1fr "tell board" auto / minmax(0, 2fr) minmax(0, 3fr);
+  }
+  .top { grid-area: top; align-self: center; padding-block: 1.5rem; }
+  .top h1 { font-size: clamp(2.25rem, min(4vw, 8svh), 4.25rem); }
+  .top h1 span { color: var(--mine); }
+  .top p { margin-top: 1.5rem; max-width: 36ch; font-size: 1.125rem; }
+  .top .calm { color: var(--soft); }
+  .tell { grid-area: tell; }
+  .tell ol { list-style: none; min-height: 12em; }
+  .tell li { max-width: 40ch; }
+  .tell li:not([hidden]) + li { margin-top: 1rem; }
+  .tell li b { display: block; font-weight: 600; }
+  .tell [hidden] { display: none; }
+  .tell .buttons { align-items: center; margin-top: 1rem; }
+  .tell button:disabled { opacity: 0.35; pointer-events: none; }
+  #next { min-width: 7.5rem; }
+  #count { margin-left: 0.75rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+
+  .board { grid-area: board; align-self: center; --label: 5.5rem; min-width: 0; }
+  .tree { display: grid; grid-template: 3.75rem 3.75rem / var(--label) repeat(3, minmax(0, 1fr)); row-gap: 0.75rem; margin-bottom: 1.5rem; }
+  .block {
+    z-index: 0; margin-right: 1rem; padding: 0 0.75rem; display: flex; flex-direction: column; justify-content: center; line-height: 1.25;
+    border: 1.5px solid var(--ink); background: var(--paper); transition: background-color 250ms, color 250ms, border-color 250ms, opacity 250ms;
+  }
+  .block b { font-weight: 550; }
+  .block small { font-size: 0.875rem; }
+  .genesis { grid-area: 1 / 1 / 3 / 2; padding: 0 0.5rem; font-size: 0.9375rem; }
+  .block.one { grid-area: 1 / 2; }
+  .block.two { grid-area: 2 / 3; }
+  .block.three { grid-area: 2 / 4; }
+  .block[data-state="Final"] { color: var(--paper); background: var(--ink); }
+  .block[data-state="Skipped"] { border-style: dashed; border-color: var(--soft); color: var(--soft); }
+  .block[data-state=""] { opacity: 0; }
+  .link { align-self: center; height: 1.5px; background: var(--ink); transition: opacity 250ms; }
+  .link.one { grid-area: 1 / 1 / 2 / 3; margin-right: 50%; }
+  .link.two { grid-area: 2 / 1 / 3 / 4; margin-right: 20%; }
+  .link.three { grid-area: 2 / 3 / 3 / 5; margin-right: 30%; }
+  [data-step="1"] .link.two, [data-step="1"] .link.three, [data-step="2"] .link.three, [data-step="3"] .link.three, [data-step="5"] .link.one { opacity: 0; }
+
+  .board table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+  .board th { font-weight: 450; text-align: left; color: var(--soft); font-size: 1rem; }
+  .board thead th { padding-bottom: 0.5rem; }
+  .board th:first-child { width: var(--label); }
+  .board tbody tr { border-top: 1px solid var(--line); height: 3.5rem; }
+  .who { display: inline-block; width: 0.9rem; height: 0.9rem; margin-right: 0.5rem; border-radius: 50%; background: var(--ink); vertical-align: -0.08em; }
+  .blue .who { background: var(--mine); }
+  .board .blue th { color: var(--mine); }
+  .cell { display: grid; align-items: center; }
+  .marks { grid-area: 1 / 1; display: flex; flex-wrap: wrap; gap: 0.25rem 0.4rem; }
+  .marks span { padding: 0.1rem 0.55rem; font-size: 0.9375rem; white-space: nowrap; border: 1.5px solid var(--ink); transition: opacity 250ms, scale 250ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .blue .marks span { color: var(--paper); background: var(--mine); border-color: var(--mine); }
+  .marks .off { opacity: 0; scale: 0.9; visibility: hidden; }
+  .between { margin-top: 0.75rem; font-size: 1rem; color: var(--soft); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  .overlap { display: grid; grid-template-columns: repeat(5, 1fr); max-width: 30rem; margin-top: 2.5rem; row-gap: 0.75rem; justify-items: center; }
+  .overlap .who { width: 2.5rem; height: 2.5rem; margin: 0; }
+  .overlap .both { background: var(--mine); }
+  .overlap div { justify-self: stretch; text-align: center; }
+  .overlap .a { grid-column: 1 / 4; padding-bottom: 0.4rem; border-bottom: 2px solid var(--ink); }
+  .overlap .who { grid-row: 2; }
+  .overlap .b { grid-area: 3 / 3 / 4 / 6; padding-top: 0.4rem; border-top: 2px solid var(--ink); }
+  details { margin-top: 2rem; }
+  summary { width: fit-content; cursor: pointer; font-weight: 550; }
+  summary:hover { color: var(--mine); }
+  details .astro-code { margin-top: 1.5rem; }
+
+  @media (prefers-reduced-motion: reduce) { .block, .link, .marks span { transition: none; } .marks .off { scale: none; } }
+  @media (max-width: 52rem) {
+    .fork { min-height: 0; grid-template: "top" "board" "tell" / minmax(0, 1fr); row-gap: 1.25rem; }
+    .top { padding-block: 0.75rem 0; }
+    .top p { margin-top: 0.75rem; font-size: 1.0625rem; max-width: none; }
+    .board { --label: 4.25rem; }
+    .tree { grid-template-rows: 3.25rem 3.25rem; margin-bottom: 1rem; }
+    .block { margin-right: 0.4rem; padding: 0 0.4rem; font-size: 0.9375rem; }
+    .genesis { padding: 0 0.3rem; font-size: 0.8125rem; }
+    .block small { font-size: 0.8125rem; }
+    .who { margin-right: 0.35rem; }
+    .marks { flex-direction: column; align-items: flex-start; }
+    .marks span { padding: 0 0.35rem; font-size: 0.8125rem; }
+    .tell ol { min-height: 11em; }
+  }
+</style>

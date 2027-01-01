@@ -104,6 +104,14 @@ const description =
         </p>
       </div>
     </section>
+
+    <section class="row">
+      <h2>Also proved</h2>
+      <div>
+        <p>If Alpenglow, Solana’s new consensus, ever forks, do the votes show who cheated?</p>
+        <p><a href="/alpenglow">See the answer</a></p>
+      </div>
+    </section>
   </main>
 
   <script>
@@ -187,19 +195,11 @@ const description =
   #pool svg { display: block; }
   #pool.moving svg { opacity: 0; }
   #pool canvas { position: absolute; inset: -15%; width: 130%; height: 130%; pointer-events: none; }
-  #pool path, footer path { fill: none; stroke: var(--ink); stroke-width: 15; stroke-linecap: round; transform-origin: 500px 500px; }
+  #pool path { fill: none; stroke: var(--ink); stroke-width: 15; stroke-linecap: round; transform-origin: 500px 500px; }
   #pool #mine { stroke: var(--mine); }
   .play { grid-area: play; }
   .play p { margin-top: 1rem; min-height: 4.5em; max-width: 34ch; }
   .play b { font-weight: 600; }
-  .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-  .buttons button {
-    font: inherit; font-weight: 550; min-height: 3rem; padding: 0 1.35rem; cursor: pointer;
-    color: var(--paper); background: var(--ink); border: 1.5px solid var(--ink); transition: background-color 150ms, border-color 150ms, color 150ms, transform 120ms;
-  }
-  .buttons .line { color: var(--ink); background: none; }
-  .buttons button:hover { background: var(--mine); border-color: var(--mine); color: var(--paper); }
-  .buttons button:active { transform: scale(0.97); }
 
   /* The sentence holds still while scrolling inks it in, word by word. --read goes 0 to 1. */
   .read { padding: 0 var(--edge); }
