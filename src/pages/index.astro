@@ -85,11 +85,13 @@ const description =
       </section>
 
       <section class="say">
-        <h2>Check it yourself</h2>
-        <p class="cmd"><code id="cmd">./check.sh</code> <button id="copy" class="line">Copy</button> <a href="https://github.com/undilutable/stake-pool-lean">Code on GitHub</a></p>
+        <h2>How we checked it</h2>
+        <p>
+          Lean checks every step of the proof. The model’s arithmetic also matched the real Rust
+          code on 1,000,000 test cases.
+        </p>
         <p class="small">
-          Rechecks the proof, then compares its arithmetic with the real Rust on a million cases.
-          Builds on earlier proofs by{" "}
+          The code isn’t public yet. Builds on earlier proofs by{" "}
           <a href="https://github.com/kaylum54/lean-directory/tree/main/docs/case-studies/spl-stake-pool">Lean Directory</a>.
           Independent of the{" "}
           <a href="https://github.com/solana-program/stake-pool">SPL Stake Pool</a> maintainers, and not an audit.
@@ -147,16 +149,6 @@ const description =
           $("note").textContent = step.note;
         }),
       );
-
-      $("copy").addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText($("cmd").textContent!);
-          $("copy").textContent = "Copied";
-          setTimeout(() => ($("copy").textContent = "Copy"), 1500);
-        } catch {
-          getSelection()!.selectAllChildren($("cmd")); // clipboard blocked: leave it selected
-        }
-      });
     </script>
   </body>
 </html>
@@ -211,10 +203,6 @@ const description =
   li { list-style: none; color: var(--soft); }
   li + li { margin-top: 0.6em; }
   pre { margin-top: 2.5rem; overflow-x: auto; font: 0.9375rem/1.75 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
-  .cmd { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
-  .cmd code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
-  .cmd a { font-size: 1.125rem; letter-spacing: 0; }
-  .cmd button { font-size: 1rem; letter-spacing: 0; min-height: 2.75rem; }
   .say > .small { margin-top: 1.5rem; font-size: 1rem; line-height: 1.55; letter-spacing: 0; color: var(--soft); max-width: 60ch; }
 
   @media (max-width: 52rem) {
