@@ -9,6 +9,9 @@ import { dots, START, yours } from "../lib/pool";
 
 const mine = yours(START);
 const all = START.lamports;
+const statement =
+  "Every deposit and withdrawal gets rounded. SPL Stake Pool rounds down what the person moving receives, so the people who stay never pay for it.".split(" ");
+const repo = "https://github.com/undilutable/stake-pool-lean";
 const title = "Undilutable";
 const description =
   "Proved in Lean, on a model of SPL Stake Pool: no deposit or withdrawal can lower what your pool tokens pay out.";
@@ -37,9 +40,17 @@ const description =
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
   <body>
+    <header>
+      <a class="logo" href="/" aria-label="Undilutable, home" set:html={logo} />
+      <nav>
+        <a href="#proof">Proof</a>
+        <a href="#limits">Limits</a>
+        <a href={repo}>GitHub</a>
+      </nav>
+    </header>
+
     <main>
       <section class="hero">
-        <div class="logo" set:html={logo} />
         <div class="head">
           <h1>Deposits and withdrawals can’t dilute <span>your pool tokens.</span></h1>
           <p>Proved in Lean, on a model of SPL Stake Pool. Each dot is one lamport. <b>The blue ones are yours.</b></p>
@@ -65,37 +76,55 @@ const description =
         </div>
       </section>
 
-      <section class="say">
-        <p>
-          Every deposit and withdrawal gets rounded. SPL Stake Pool rounds down what the person
-          moving receives, so the people who stay never pay for it.
-        </p>
-        <pre tabindex="0" aria-label="The theorem in Lean"><code>{theorem.trim()}</code></pre>
+      <p class="read" style={`--n:${statement.length}`}>
+        {statement.map((word, i) => <><span style={`--i:${i}`}>{word}</span>{" "}</>)}
+      </p>
+
+      <section class="row" id="proof">
+        <h2>The theorem</h2>
+        <div>
+          <p>After any number of deposits and withdrawals, your tokens pay out at least what they did before.</p>
+          <pre tabindex="0" aria-label="The theorem in Lean"><code>{theorem.trim()}</code></pre>
+        </div>
       </section>
 
-      <section class="say">
+      <section class="row" id="limits">
         <h2>What this leaves out</h2>
         <ul>
-          <li>The depositor’s safety. If an attacker gets into an empty pool first and donates 1 SOL, the next person’s 2 SOL can come back as 1.5.</li>
-          <li>Slashing and withdrawal fees.</li>
-          <li>The deployed program. The model follows its Rust source.</li>
+          <li><b>The depositor’s safety.</b> If an attacker gets into an empty pool first and donates 1 SOL, the next person’s 2 SOL can come back as 1.5.</li>
+          <li><b>Slashing and withdrawal fees.</b></li>
+          <li><b>The deployed program.</b> The model follows its Rust source.</li>
         </ul>
       </section>
 
-      <section class="say">
+      <section class="row">
         <h2>How we checked it</h2>
-        <p>
-          Lean checks every step of the proof. The model’s arithmetic also matched the real Rust
-          code on 1,000,000 test cases.
-        </p>
-        <p class="small">
-          Read <a href="https://github.com/undilutable/stake-pool-lean">the full proof on GitHub</a>. Builds on earlier proofs by{" "}
-          <a href="https://github.com/kaylum54/lean-directory/tree/main/docs/case-studies/spl-stake-pool">Lean Directory</a>.
-          Independent of the{" "}
-          <a href="https://github.com/solana-program/stake-pool">SPL Stake Pool</a> maintainers, and not an audit.
-        </p>
+        <div>
+          <p>
+            Lean checks every step of the proof. The model’s arithmetic also matched the real Rust
+            code on 1,000,000 test cases.
+          </p>
+          <p class="small">
+            Builds on earlier proofs by{" "}
+            <a href="https://github.com/kaylum54/lean-directory/tree/main/docs/case-studies/spl-stake-pool">Lean Directory</a>.
+            Independent of the{" "}
+            <a href="https://github.com/solana-program/stake-pool">SPL Stake Pool</a> maintainers, and not an audit.
+          </p>
+        </div>
       </section>
     </main>
+
+    <footer>
+      <svg viewBox="0 0 1000 1000" aria-hidden="true">
+        <path d={dots(130, 850, 850)}></path>
+        <path class="blue" d={dots(0, 130, 850)}></path>
+      </svg>
+      <p>Undilutable is a formal verification research company.</p>
+      <nav>
+        <a href={repo}>Read the proof</a>
+        <a href="https://x.com/undilutable">Follow on X</a>
+      </nav>
+    </footer>
 
     <script>
       import { deposit, dots, slash, START, withdraw, yours } from "../lib/pool";
@@ -147,70 +176,137 @@ const description =
           $("note").textContent = step.note;
         }),
       );
+
+      // Sections below the fold rise in once. Without JS they are simply there.
+      const arrive = new IntersectionObserver(
+        (seen) =>
+          seen.filter((e) => e.isIntersecting).forEach(({ target }) => {
+            arrive.unobserve(target);
+            target.classList.remove("below");
+          }),
+        { rootMargin: "0px 0px -12% 0px" },
+      );
+      document.querySelectorAll(".row").forEach((row) => {
+        if (row.getBoundingClientRect().top < innerHeight) return;
+        row.classList.add("below");
+        arrive.observe(row);
+      });
     </script>
   </body>
 </html>
 
 <style is:global>
-  :root { --ink: #111; --mine: #2345d8; --soft: #666; --edge: clamp(1.25rem, 4vw, 4rem); }
+  :root { --ink: #111; --mine: #2345d8; --soft: #666; --line: #e4e4e4; --edge: clamp(1.25rem, 4vw, 4rem); --bar: 4.5rem; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html { -webkit-text-size-adjust: 100%; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: var(--bar); }
   body {
-    font: 500 1.125rem/1.5 "Schibsted Grotesk Variable", system-ui, sans-serif;
-    color: var(--ink); background: #fff; overflow-x: clip;
+    font: 450 1.125rem/1.5 "Schibsted Grotesk Variable", system-ui, sans-serif;
+    color: var(--ink); background: #fff; overflow-x: clip; -webkit-font-smoothing: antialiased;
   }
   a { color: inherit; text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
   a:hover { text-decoration-color: var(--mine); text-decoration-thickness: 2px; }
   :focus-visible { outline: 3px solid var(--mine); outline-offset: 3px; }
 
+  header {
+    position: sticky; top: 0; z-index: 1; height: var(--bar); padding: 0 var(--edge); background: #fff;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .logo { margin-left: -0.5rem; } /* the artwork has built-in padding; pull it back to the text edge */
+  .logo svg { display: block; width: auto; height: 2.75rem; }
+  header nav { display: flex; gap: clamp(1rem, 2.5vw, 2rem); font-size: 1rem; }
+  header nav a { text-decoration: none; padding: 0.6rem 0; }
+  header nav a:hover { color: var(--mine); }
+
   .hero {
-    display: grid; min-height: 100svh; padding: clamp(1.25rem, 3vw, 2.25rem) var(--edge) clamp(1.5rem, 4vw, 3rem);
-    grid-template: "name pool" auto "head pool" 1fr "play pool" auto / minmax(0, 1fr) min(58vw, 100svh - 4rem);
+    display: grid; min-height: calc(100svh - var(--bar)); padding: 0 var(--edge) clamp(1.5rem, 4vw, 3rem);
+    grid-template: "head pool" 1fr "play pool" auto / minmax(0, 1fr) min(56vw, 100svh - var(--bar) - 3rem);
     column-gap: 2rem;
   }
-  /* the artwork has built-in padding; pull it back to the text edge */
-  .logo { grid-area: name; margin: -0.6rem 0 0 -0.55rem; }
-  .logo svg { display: block; width: auto; height: 3.5rem; }
   .head { grid-area: head; align-self: center; padding-block: 1.5rem; }
-  .head p { margin-top: 1.5rem; max-width: 31ch; font-size: 1.25rem; line-height: 1.4; }
-  .head b { color: var(--mine); }
-  h1 {
-    max-width: 12ch; font-size: clamp(2.5rem, min(5vw, 8.5svh), 5rem); font-weight: 700; line-height: 1; letter-spacing: -0.04em;
-  }
+  .head p { margin-top: 1.5rem; max-width: 31ch; font-size: 1.25rem; line-height: 1.45; }
+  .head b { font-weight: 600; color: var(--mine); }
+  h1 { max-width: 12ch; font-size: clamp(2.5rem, min(4.8vw, 8.5svh), 5rem); font-weight: 500; line-height: 1.04; letter-spacing: -0.04em; }
   h1 span { color: var(--mine); }
-  #note { display: block; }
+  #note { display: block; color: var(--soft); }
   #pool { grid-area: pool; align-self: center; width: 100%; overflow: visible; }
-  #pool path { fill: none; stroke: var(--ink); stroke-width: 15; stroke-linecap: round; transform-origin: 500px 500px; }
+  #pool path, footer path { fill: none; stroke: var(--ink); stroke-width: 15; stroke-linecap: round; transform-origin: 500px 500px; }
   #pool #mine, #pool #gained { stroke: var(--mine); }
   .play { grid-area: play; }
-  .play p { margin-top: 1rem; min-height: 4.5em; max-width: 34ch; font-variant-numeric: lining-nums; }
+  .play p { margin-top: 1rem; min-height: 4.5em; max-width: 34ch; }
+  .play b { font-weight: 600; }
   .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   button {
-    font: inherit; font-weight: 650; min-height: 3rem; padding: 0 1.35rem; cursor: pointer;
-    color: #fff; background: var(--ink); border: 2px solid var(--ink);
+    font: inherit; font-weight: 550; min-height: 3rem; padding: 0 1.35rem; cursor: pointer;
+    color: #fff; background: var(--ink); border: 1.5px solid var(--ink); transition: background-color 150ms, border-color 150ms, color 150ms, transform 120ms;
   }
   button.line { color: var(--ink); background: none; }
   button:hover { background: var(--mine); border-color: var(--mine); color: #fff; }
-  button:active { transform: scale(0.96); }
+  button:active { transform: scale(0.97); }
 
-  .say { padding: clamp(3rem, 8vw, 7rem) var(--edge) 0; }
-  .hero + .say { padding-top: clamp(1.5rem, 3vw, 2.5rem); }
-  .say:last-child { padding-bottom: clamp(3rem, 8vw, 7rem); }
-  .say > p, .say li { font-size: clamp(1.375rem, 2.4vw, 2rem); line-height: 1.3; letter-spacing: -0.015em; max-width: 36em; text-wrap: pretty; }
-  h2 { font-size: clamp(1.375rem, 2.4vw, 2rem); line-height: 1.3; letter-spacing: -0.015em; font-weight: 700; margin-bottom: 1.25rem; }
+  .read {
+    padding: clamp(6rem, 24vh, 14rem) var(--edge); max-width: 82rem; view-timeline: --read; text-wrap: pretty;
+    font-size: clamp(2rem, 4.8vw, 4.5rem); font-weight: 500; line-height: 1.12; letter-spacing: -0.035em;
+  }
+  /* each word inks in as the sentence crosses the screen; the scrollbar is the clock */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .read span {
+        animation: ink linear both; animation-timeline: --read;
+        animation-range: cover calc(24% + 26% * var(--i) / var(--n)) cover calc(31% + 26% * var(--i) / var(--n));
+      }
+      footer svg { animation: turn linear both; animation-timeline: view(); }
+    }
+  }
+  @keyframes ink { from { opacity: 0.16; } }
+  @keyframes turn { from { rotate: -24deg; } to { rotate: 24deg; } }
+
+  .row {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1.5rem 2rem;
+    margin: 0 var(--edge); padding: 1.75rem 0 clamp(5rem, 11vw, 9rem); border-top: 1px solid var(--line);
+  }
+  .row > * { transition: opacity 600ms cubic-bezier(0.22, 1, 0.36, 1), translate 600ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .row > :last-child { transition-delay: 90ms; }
+  .row.below > * { opacity: 0; translate: 0 16px; }
+  h2 { font-size: 1.125rem; font-weight: 550; line-height: 1.5; }
+  .row p, li { font-size: clamp(1.375rem, 2.1vw, 1.875rem); line-height: 1.35; letter-spacing: -0.018em; max-width: 32em; text-wrap: pretty; }
   li { list-style: none; color: var(--soft); }
-  li + li { margin-top: 0.6em; }
-  pre { margin-top: 2.5rem; overflow-x: auto; font: 0.9375rem/1.75 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
-  .say > .small { margin-top: 1.5rem; font-size: 1rem; line-height: 1.55; letter-spacing: 0; color: var(--soft); max-width: 60ch; }
+  li + li { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+  li b { font-weight: 500; color: var(--ink); }
+  pre { margin-top: 2.5rem; overflow-x: auto; color: var(--soft); font: 0.9375rem/1.75 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  .row .small { margin-top: 1.75rem; font-size: 1rem; line-height: 1.55; letter-spacing: 0; color: var(--soft); max-width: 60ch; }
+
+  footer {
+    position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 4rem;
+    min-height: min(80svh, 44rem); padding: clamp(3rem, 7vw, 6rem) var(--edge) clamp(2rem, 4vw, 3rem); color: #fff; background: var(--ink);
+  }
+  footer p { position: relative; max-width: 13ch; font-size: clamp(2rem, 4.8vw, 4.5rem); font-weight: 500; line-height: 1.08; letter-spacing: -0.035em; }
+  footer nav { position: relative; display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; }
+  footer a { padding: 0.5rem 0; }
+  footer a:hover { text-decoration-color: #fff; }
+  footer svg { position: absolute; width: max(62vw, 44rem); right: -12vw; top: 50%; margin-top: calc(max(62vw, 44rem) / -2); }
+  footer path { stroke: #fff; }
+  footer .blue { stroke: var(--mine); }
+
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+  @media (prefers-reduced-motion: reduce) { .row.below > * { translate: none; } }
 
   @media (max-width: 52rem) {
-    .hero { min-height: 0; grid-template: "name" "head" "pool" "play" / minmax(0, 1fr); row-gap: 0.5rem; }
+    :root { --bar: 4rem; }
+    .logo svg { height: 2.25rem; }
+    header nav a[href^="#"] { display: none; }
+    .hero { min-height: 0; grid-template: "head" "pool" "play" / minmax(0, 1fr); row-gap: 0.5rem; }
     .head { padding-block: 0.75rem; }
     .head p { margin-top: 0.75rem; font-size: 1.0625rem; max-width: none; }
     h1 { max-width: none; font-size: clamp(2.25rem, 10vw, 4rem); }
     #pool { max-width: 34rem; justify-self: center; }
     .play { margin-top: 0.75rem; }
-    pre { font-size: 0.8125rem; }
     .play button { flex: 1; padding: 0 0.5rem; }
+    .row { grid-template-columns: minmax(0, 1fr); }
+    pre { font-size: 0.8125rem; }
+    footer { min-height: 40rem; }
+    footer svg { width: 40rem; right: -14rem; top: auto; bottom: -15rem; margin: 0; }
+    footer nav { order: -1; }
+    footer p { order: -2; }
+    footer { justify-content: flex-start; gap: 1.5rem; }
   }
 </style>
